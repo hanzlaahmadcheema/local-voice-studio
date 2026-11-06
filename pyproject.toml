@@ -1,0 +1,85 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-voice-studio"
+version = "0.1.0"
+description = "High-performance, local-first voice recording and speech-to-text workstation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Local Voice Studio Contributors"}
+]
+keywords = [
+    "audio",
+    "speech-to-text",
+    "whisper",
+    "parakeet",
+    "voice-recorder",
+    "offline-asr",
+    "urdu-stt",
+    "transcription"
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Multimedia :: Sound/Audio :: Capture/Recording",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+    "click>=8.0.0",
+    "numpy>=1.24.0",
+    "soundfile>=0.12.0",
+    "pydantic>=2.0.0",
+]
+
+[project.optional-dependencies]
+audio = [
+    "sounddevice>=0.4.6",
+]
+gui = [
+    "PySide6>=6.5.0",
+]
+transcription = [
+    "faster-whisper>=1.0.0",
+    "onnxruntime>=1.16.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=4.1.0",
+    "ruff>=0.1.0",
+]
+all = [
+    "local-voice-studio[audio,gui,transcription,dev]",
+]
+
+[project.scripts]
+local-voice-studio = "local_voice_studio.cli.main:main"
+local-voice-studio-cli = "local_voice_studio.cli.main:main"
+local-voice-studio-gui = "local_voice_studio.gui.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra -q --import-mode=importlib"
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

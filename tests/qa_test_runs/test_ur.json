@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0.0",
+  "text": "یہ لوکل وائس اسٹوڈیو کا ٹیسٹ ٹرانسکرپٹ ہے۔ تمام آواز مقامی طور پر پروسیس ہوتی ہے۔",
+  "segments": [
+    {
+      "id": 0,
+      "start": 0.0,
+      "end": 1.5,
+      "text": "یہ لوکل وائس اسٹوڈیو کا ٹیسٹ ٹرانسکرپٹ ہے۔",
+      "words": [
+        {
+          "word": "یہ",
+          "start": 0.0,
+          "end": 0.4,
+          "probability": 1.0
+        },
+        {
+          "word": "لوکل",
+          "start": 0.4,
+          "end": 0.9,
+          "probability": 1.0
+        },
+        {
+          "word": "وائس",
+          "start": 0.9,
+          "end": 1.3,
+          "probability": 1.0
+        },
+        {
+          "word": "اسٹوڈیو",
+          "start": 1.3,
+          "end": 1.8,
+          "probability": 1.0
+        },
+        {
+          "word": "کا",
+          "start": 1.8,
+          "end": 2.0,
+          "probability": 1.0
+        },
+        {
+          "word": "ٹیسٹ",
+          "start": 2.0,
+          "end": 2.4,
+          "probability": 1.0
+        },
+        {
+          "word": "ٹرانسکرپٹ",
+          "start": 2.4,
+          "end": 3.0,
+          "probability": 1.0
+        },
+        {
+          "word": "ہے۔",
+          "start": 3.0,
+          "end": 3.4,
+          "probability": 1.0
+        }
+      ],
+      "avg_logprob": 0.0,
+      "no_speech_prob": 0.0
+    },
+    {
+      "id": 1,
+      "start": 1.5,
+      "end": 3.0,
+      "text": "تمام آواز مقامی طور پر پروسیس ہوتی ہے۔",
+      "words": [
+        {
+          "word": "تمام",
+          "start": 3.5,
+          "end": 4.0,
+          "probability": 1.0
+        },
+        {
+          "word": "آواز",
+          "start": 4.0,
+          "end": 4.5,
+          "probability": 1.0
+        },
+        {
+          "word": "مقامی",
+          "start": 4.5,
+          "end": 5.0,
+          "probability": 1.0
+        },
+        {
+          "word": "طور",
+          "start": 5.0,
+          "end": 5.4,
+          "probability": 1.0
+        },
+        {
+          "word": "پر",
+          "start": 5.4,
+          "end": 5.7,
+          "probability": 1.0
+        },
+        {
+          "word": "پروسیس",
+          "start": 5.7,
+          "end": 6.3,
+          "probability": 1.0
+        },
+        {
+          "word": "ہوتی",
+          "start": 6.3,
+          "end": 6.8,
+          "probability": 1.0
+        },
+        {
+          "word": "ہے۔",
+          "start": 6.8,
+          "end": 7.2,
+          "probability": 1.0
+        }
+      ],
+      "avg_logprob": 0.0,
+      "no_speech_prob": 0.0
+    }
+  ],
+  "language": "ur",
+  "duration": 3.0,
+  "processing_time": 0.0,
+  "real_time_factor": 0.0,
+  "model_name": "mock-engine",
+  "device": "cpu"
+}

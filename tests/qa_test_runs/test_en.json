@@ -1,0 +1,116 @@
+{
+  "schema_version": "1.0.0",
+  "text": "Welcome to Local Voice Studio. All audio processing runs locally with zero cloud dependencies.",
+  "segments": [
+    {
+      "id": 0,
+      "start": 0.0,
+      "end": 1.5,
+      "text": "Welcome to Local Voice Studio.",
+      "words": [
+        {
+          "word": "Welcome",
+          "start": 0.0,
+          "end": 0.5,
+          "probability": 1.0
+        },
+        {
+          "word": "to",
+          "start": 0.5,
+          "end": 0.7,
+          "probability": 1.0
+        },
+        {
+          "word": "Local",
+          "start": 0.7,
+          "end": 1.1,
+          "probability": 1.0
+        },
+        {
+          "word": "Voice",
+          "start": 1.1,
+          "end": 1.5,
+          "probability": 1.0
+        },
+        {
+          "word": "Studio.",
+          "start": 1.5,
+          "end": 2.0,
+          "probability": 1.0
+        }
+      ],
+      "avg_logprob": 0.0,
+      "no_speech_prob": 0.0
+    },
+    {
+      "id": 1,
+      "start": 1.5,
+      "end": 3.0,
+      "text": "All audio processing runs locally with zero cloud dependencies.",
+      "words": [
+        {
+          "word": "All",
+          "start": 2.1,
+          "end": 2.4,
+          "probability": 1.0
+        },
+        {
+          "word": "audio",
+          "start": 2.4,
+          "end": 2.8,
+          "probability": 1.0
+        },
+        {
+          "word": "processing",
+          "start": 2.8,
+          "end": 3.4,
+          "probability": 1.0
+        },
+        {
+          "word": "runs",
+          "start": 3.4,
+          "end": 3.7,
+          "probability": 1.0
+        },
+        {
+          "word": "locally",
+          "start": 3.7,
+          "end": 4.2,
+          "probability": 1.0
+        },
+        {
+          "word": "with",
+          "start": 4.2,
+          "end": 4.4,
+          "probability": 1.0
+        },
+        {
+          "word": "zero",
+          "start": 4.4,
+          "end": 4.7,
+          "probability": 1.0
+        },
+        {
+          "word": "cloud",
+          "start": 4.7,
+          "end": 5.0,
+          "probability": 1.0
+        },
+        {
+          "word": "dependencies.",
+          "start": 5.0,
+          "end": 5.8,
+          "probability": 1.0
+        }
+      ],
+      "avg_logprob": 0.0,
+      "no_speech_prob": 0.0
+    }
+  ],
+  "language": "en",
+  "duration": 3.0,
+  "processing_time": 0.0,
+  "real_time_factor": 0.0,
+  "model_name": "mock-engine",
+  "device": "cpu"
+}

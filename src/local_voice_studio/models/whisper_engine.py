@@ -1,0 +1,162 @@
+"""Faster-Whisper (CTranslate2) adapter for Whisper models (Large-v3 Turbo, Small, Base, Tiny)."""
+
+from __future__ import annotations
+
+import logging
+import os
+import time
+from pathlib import Path
+from typing import Callable, Optional, Union
+
+from local_voice_studio.models.base import (
+    MODEL_CATALOG,
+    BaseTranscriptionEngine,
+    TranscriptionResult,
+    TranscriptionSegment,
+    WordTiming,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class FasterWhisperEngine(BaseTranscriptionEngine):
+    """Adapter for Whisper models running on CTranslate2 / Faster-Whisper.
+
+    Features:
+    - Auto-detects CUDA vs CPU execution.
+    - Default INT8 quantization on CPU for high performance.
+    - Integrated Silero VAD filtering to suppress hallucinated silence tokens.
+    - Word-level timestamp extraction.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self._model = None
+
+    @classmethod
+    def is_available(cls) -> bool:
+        import importlib.util
+        return importlib.util.find_spec("faster_whisper") is not None
+
+
+    def load(
+        self,
+        model_key: str = "whisper-large-v3-turbo",
+        device: str = "auto",
+        compute_type: str = "auto",
+        local_files_only: bool = False,
+    ) -> None:
+        from faster_whisper import WhisperModel
+
+        clean_key = model_key.lower()
+
+        # Hardware auto-detection
+        if device == "auto":
+            try:
+                import torch
+                self.device = "cuda" if torch.cuda.is_available() else "cpu"
+            except ImportError:
+                self.device = "cpu"
+        else:
+            self.device = device
+
+        if compute_type == "auto":
+            self.compute_type = "float16" if self.device == "cuda" else "int8"
+        else:
+            self.compute_type = compute_type
+
+        # Map to huggingface model name or alias
+        meta = MODEL_CATALOG.get(clean_key)
+        model_name_or_path = meta.hf_repo_id if meta and meta.hf_repo_id else clean_key
+
+        download_root = os.path.expanduser("~/.cache/local_voice_studio/models")
+        os.makedirs(download_root, exist_ok=True)
+
+        cpu_threads = max(1, (os.cpu_count() or 4) // 2)
+        logger.info(
+            "Loading FasterWhisper model '%s' on %s (%s, threads=%d, local_only=%s)",
+            model_name_or_path, self.device, self.compute_type, cpu_threads, local_files_only
+        )
+
+        self._model = WhisperModel(
+            model_name_or_path,
+            device=self.device,
+            compute_type=self.compute_type,
+            cpu_threads=cpu_threads,
+            download_root=download_root,
+            local_files_only=local_files_only,
+        )
+        self.current_model_key = clean_key
+        self.is_loaded = True
+
+    def transcribe(
+        self,
+        audio_path: Union[str, Path],
+        language: Optional[str] = None,
+        task: str = "transcribe",
+        progress_callback: Optional[Callable[[float, str], None]] = None,
+    ) -> TranscriptionResult:
+        if not self.is_loaded or self._model is None:
+            raise RuntimeError("Model is not loaded. Call load() first.")
+
+        start_time = time.time()
+        path_str = str(Path(audio_path).resolve())
+
+        lang = language if language and language != "auto" else None
+
+        segments_gen, info = self._model.transcribe(
+            path_str,
+            language=lang,
+            task=task,
+            vad_filter=True,
+            vad_parameters=dict(min_silence_duration_ms=500),
+            word_timestamps=True,
+        )
+
+        segments: list[TranscriptionSegment] = []
+        full_text_parts: list[str] = []
+
+        for seg in segments_gen:
+            words = [
+                WordTiming(w.word, w.start, w.end, getattr(w, "probability", 1.0))
+                for w in (seg.words or [])
+            ]
+            segment_obj = TranscriptionSegment(
+                id=seg.id,
+                start=seg.start,
+                end=seg.end,
+                text=seg.text.strip(),
+                words=words,
+                avg_logprob=getattr(seg, "avg_logprob", 0.0),
+                no_speech_prob=getattr(seg, "no_speech_prob", 0.0),
+            )
+            segments.append(segment_obj)
+            full_text_parts.append(seg.text.strip())
+
+            if progress_callback and info.duration > 0:
+                progress_pct = min(100.0, (seg.end / info.duration) * 100.0)
+                progress_callback(progress_pct, f"Transcribing {seg.end:.1f}s / {info.duration:.1f}s")
+
+        if progress_callback:
+            progress_callback(100.0, "Transcription complete")
+
+        elapsed = time.time() - start_time
+        rtf = elapsed / info.duration if info.duration > 0 else 0.0
+
+        return TranscriptionResult(
+            text=" ".join(full_text_parts),
+            segments=segments,
+            language=info.language or (lang or "en"),
+            duration=info.duration,
+            processing_time=elapsed,
+            real_time_factor=rtf,
+            model_name=self.current_model_key or "whisper",
+            device=self.device,
+        )
+
+    def unload(self) -> None:
+        if self._model is not None:
+            del self._model
+            self._model = None
+        self.is_loaded = False
+        self.current_model_key = None

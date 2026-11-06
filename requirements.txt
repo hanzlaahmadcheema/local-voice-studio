@@ -1,0 +1,20 @@
+# Core runtime dependencies
+click>=8.0.0
+numpy>=1.24.0
+soundfile>=0.12.0
+pydantic>=2.0.0
+
+# Audio hardware capture (optional PortAudio bindings)
+sounddevice>=0.4.6
+
+# Desktop GUI frontend (PySide6 LGPLv3 for MIT license compatibility - AUD-001)
+PySide6>=6.5.0
+
+# STT transcription backends
+faster-whisper>=1.0.0
+onnxruntime>=1.16.0
+
+# Testing & development
+pytest>=8.0.0
+pytest-cov>=4.1.0
+ruff>=0.1.0

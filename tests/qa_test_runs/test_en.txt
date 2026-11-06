@@ -1,0 +1,1 @@
+Welcome to Local Voice Studio. All audio processing runs locally with zero cloud dependencies.
