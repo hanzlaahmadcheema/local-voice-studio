@@ -101,6 +101,33 @@ pip install -e ".[gui,transcription,dev]"
 
 ---
 
+## Quick Start with `run.sh`
+
+A portable executable launcher script `run.sh` is provided in the repository root:
+
+```bash
+cd ~/PersonalProjects/local-voice-studio
+
+# 1. Launch the Qt Desktop Graphical Interface (Default)
+./run.sh
+# or explicitly:
+./run.sh gui
+
+# 2. Run CLI Commands directly
+./run.sh info
+./run.sh record -d 5 -o sample.wav
+./run.sh transcribe sample.wav --model tiny --language en
+./run.sh batch ./audio_folder --export-all
+
+# 3. Run the Automated Test Suite (39 passing tests)
+./run.sh test
+
+# 4. Display help overview
+./run.sh help
+```
+
+---
+
 ## Command Line Interface (CLI)
 
 The CLI binary is accessible as `local-voice-studio` or `local-voice-studio-cli`.

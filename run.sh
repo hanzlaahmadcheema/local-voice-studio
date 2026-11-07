@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -e
+
+# Resolve repository directory
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
+cd "$SCRIPT_DIR"
+
+# Locate Python interpreter
+if [ -n "$CONDA_PREFIX" ] && [ -x "$CONDA_PREFIX/bin/python3" ]; then
+    PYTHON_BIN="$CONDA_PREFIX/bin/python3"
+elif [ -x "/home/hanzlaahmad/anaconda3/bin/python3" ]; then
+    PYTHON_BIN="/home/hanzlaahmad/anaconda3/bin/python3"
+elif command -v python3 &>/dev/null; then
+    PYTHON_BIN="$(command -v python3)"
+else
+    echo "Error: Python 3 was not found. Please install Python >= 3.10." >&2
+    exit 1
+fi
+
+export PYTHONPATH="$SCRIPT_DIR/src:${PYTHONPATH:-}"
+
+# Parse subcommands
+case "${1:-}" in
+    gui|--gui)
+        shift
+        echo "Starting Local Voice Studio GUI..."
+        exec "$PYTHON_BIN" -m local_voice_studio.gui.main "$@"
+        ;;
+    cli|--cli)
+        shift
+        exec "$PYTHON_BIN" -m local_voice_studio "$@"
+        ;;
+    test|--test)
+        shift
+        exec "$PYTHON_BIN" -m pytest "$SCRIPT_DIR/tests" "$@"
+        ;;
+    help)
+        echo "Local Voice Studio Launcher"
+        echo ""
+        echo "Usage: ./run.sh [MODE] [OPTIONS...]"
+        echo ""
+        echo "Modes:"
+        echo "  (no args)             Launch Qt Desktop GUI"
+        echo "  gui                   Launch Qt Desktop GUI"
+        echo "  cli [COMMAND]...      Run CLI command (record, transcribe, batch, info, models)"
+        echo "  test                  Run test suite"
+        echo "  help                  Show this help overview"
+        echo ""
+        echo "CLI commands can also be run directly, e.g.:"
+        echo "  ./run.sh info"
+        echo "  ./run.sh record -d 5 -o output.wav"
+        echo "  ./run.sh transcribe output.wav --model tiny"
+        echo ""
+        echo "Underlying CLI Help:"
+        exec "$PYTHON_BIN" -m local_voice_studio --help
+        ;;
+    record|transcribe|batch|info|models)
+        exec "$PYTHON_BIN" -m local_voice_studio "$@"
+        ;;
+    "")
+        echo "Starting Local Voice Studio GUI..."
+        exec "$PYTHON_BIN" -m local_voice_studio.gui.main
+        ;;
+    *)
+        exec "$PYTHON_BIN" -m local_voice_studio "$@"
+        ;;
+esac
