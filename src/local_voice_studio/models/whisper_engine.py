@@ -18,6 +18,19 @@ from local_voice_studio.models.base import (
 
 logger = logging.getLogger(__name__)
 
+# PyAV 14+ compatibility: faster-whisper passes 'metadata_errors' which was removed in recent PyAV versions
+try:
+    import av
+    _orig_av_open = av.open
+
+    def _safe_av_open(*args, **kwargs):
+        kwargs.pop("metadata_errors", None)
+        return _orig_av_open(*args, **kwargs)
+
+    av.open = _safe_av_open
+except Exception:
+    pass
+
 
 class FasterWhisperEngine(BaseTranscriptionEngine):
     """Adapter for Whisper models running on CTranslate2 / Faster-Whisper.
