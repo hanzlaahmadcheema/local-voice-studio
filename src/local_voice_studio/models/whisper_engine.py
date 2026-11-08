@@ -78,14 +78,23 @@ class FasterWhisperEngine(BaseTranscriptionEngine):
             model_name_or_path, self.device, self.compute_type, cpu_threads, local_files_only
         )
 
-        self._model = WhisperModel(
-            model_name_or_path,
-            device=self.device,
-            compute_type=self.compute_type,
-            cpu_threads=cpu_threads,
-            download_root=download_root,
-            local_files_only=local_files_only,
-        )
+        try:
+            self._model = WhisperModel(
+                model_name_or_path,
+                device=self.device,
+                compute_type=self.compute_type,
+                cpu_threads=cpu_threads,
+                download_root=download_root,
+                local_files_only=local_files_only,
+            )
+        except Exception as e:
+            err_msg = str(e)
+            if local_files_only and ("local_files_only=False" in err_msg or "Cannot find an appropriate cached snapshot folder" in err_msg):
+                raise FileNotFoundError(
+                    f"Model '{clean_key}' is not available in local cache ({download_root}). "
+                    "Disable offline mode (local_files_only=False) to download model weights."
+                ) from e
+            raise
         self.current_model_key = clean_key
         self.is_loaded = True
 

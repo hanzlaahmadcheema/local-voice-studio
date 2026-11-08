@@ -92,3 +92,15 @@ def test_batch_dialog_creation(qapp):
     dialog = BatchQueueDialog()
     assert dialog.windowTitle().startswith("Batch")
     assert dialog.table.columnCount() == 3
+
+
+def test_main_window_offline_toggle(qapp):
+    win = MainWindow()
+    # Should default to False so first-time users can download models
+    assert not win.offline_toggle.isChecked()
+    assert "Online Download Allowed" in win.airgap_badge.text()
+
+    win.offline_toggle.setChecked(True)
+    assert win.offline_toggle.isChecked()
+    assert "100% Offline" in win.airgap_badge.text()
+

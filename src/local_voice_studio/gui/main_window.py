@@ -80,7 +80,7 @@ class TranscriptionWorkerThread(QThread):
     finished = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, audio_path: Path, model_key: str, language: str, offline: bool = True):
+    def __init__(self, audio_path: Path, model_key: str, language: str, offline: bool = False):
         super().__init__()
         self.audio_path = audio_path
         self.model_key = model_key
@@ -93,7 +93,8 @@ class TranscriptionWorkerThread(QThread):
             if not engine.is_available() and self.model_key != "mock-engine":
                 engine = ModelRegistry.create_engine("mock-engine")
 
-            self.progress.emit(10.0, "Loading speech model...")
+            status_msg = "Loading model from local storage..." if self.offline else "Loading / downloading speech model..."
+            self.progress.emit(10.0, status_msg)
             engine.load(model_key=self.model_key, local_files_only=self.offline)
 
             def _on_prog(pct: float, msg: str):
@@ -212,9 +213,11 @@ class MainWindow(QMainWindow):
         header_layout.addWidget(self.lang_selector)
 
         self.offline_toggle = QCheckBox("Enforce Offline")
-        self.offline_toggle.setChecked(True)
-        self.offline_toggle.setToolTip("Strictly disallow remote network requests (AUD-003)")
+        self.offline_toggle.setChecked(False)
+        self.offline_toggle.setToolTip("Enforce 100% offline air-gap mode (AUD-003). Uncheck if model needs to be downloaded.")
+        self.offline_toggle.toggled.connect(self._on_offline_toggled)
         header_layout.addWidget(self.offline_toggle)
+        self._on_offline_toggled(False)
 
         root_layout.addLayout(header_layout)
 
@@ -590,8 +593,40 @@ class MainWindow(QMainWindow):
             f"Transcription complete: {len(result.segments)} segments, language: {result.language.upper()}."
         )
 
+    def _on_offline_toggled(self, checked: bool):
+        if checked:
+            self.airgap_badge.setText("100% Offline / Air-Gapped")
+            self.airgap_badge.setStyleSheet("color: #10B981; border-color: #064E3B; background: #06241B;")
+        else:
+            self.airgap_badge.setText("Online Download Allowed")
+            self.airgap_badge.setStyleSheet("color: #38BDF8; border-color: #0369A1; background: #082F49;")
+
     def _on_transcription_failed(self, error_msg: str):
         self._apply_state(AppState.AUDIO_REVIEW_READY)
+
+        # Check if error is due to offline mode blocking download of uncached weights
+        is_cache_missing = any(
+            hint in error_msg
+            for hint in [
+                "local_files_only=False",
+                "Cannot find an appropriate cached snapshot folder",
+                "is not available in local cache",
+            ]
+        )
+        if is_cache_missing:
+            reply = QMessageBox.question(
+                self,
+                "Model Not Cached Locally",
+                f"The selected model '{self.model_selector.currentText()}' is not found in local cache.\n\n"
+                "Would you like to turn off 'Enforce Offline' and download the model now?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.Yes,
+            )
+            if reply == QMessageBox.StandardButton.Yes:
+                self.offline_toggle.setChecked(False)
+                self._on_transcribe_clicked()
+                return
+
         QMessageBox.critical(self, "Transcription Error", f"Transcription failed:\n{error_msg}")
 
     def _on_transcript_seek(self, seconds: float):
