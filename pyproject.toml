@@ -10,8 +10,14 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 authors = [
-    {name = "Local Voice Studio Contributors"}
+    {name = "Hanzla Ahmad", email = "hanzlaahmad100@gmail.com"}
 ]
+
+[project.urls]
+Homepage = "https://github.com/hanzlaahmadcheema/local-voice-studio"
+Repository = "https://github.com/hanzlaahmadcheema/local-voice-studio"
+"Issue Tracker" = "https://github.com/hanzlaahmadcheema/local-voice-studio/issues"
+Documentation = "https://github.com/hanzlaahmadcheema/local-voice-studio#readme"
 keywords = [
     "audio",
     "speech-to-text",
