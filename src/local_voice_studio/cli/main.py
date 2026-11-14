@@ -432,7 +432,7 @@ def models_download(model_key: str):
     try:
         from faster_whisper import download_model
         repo_id = meta.hf_repo_id or meta.key
-        downloaded_path = download_model(repo_id, output_dir=download_dir)
+        downloaded_path = download_model(repo_id, cache_dir=download_dir)
         click.echo(f"Successfully downloaded model to: {downloaded_path}")
     except Exception as e:
         click.echo(f"Download error: {e}", err=True)
