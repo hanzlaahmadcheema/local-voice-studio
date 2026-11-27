@@ -29,7 +29,7 @@ class AppConfig(BaseModel):
     """Application configuration schema with validation and sensible defaults."""
 
     # Model & Inference
-    default_model: str = Field(default="whisper-tiny", description="Default model key for transcription")
+    default_model: str = Field(default="whisper-large-v3-turbo", description="Default model key for transcription")
     language: Optional[str] = Field(default="auto", description="Default transcription language (auto or ISO code)")
     device: str = Field(default="auto", description="Compute device: auto, cpu, cuda")
     compute_type: str = Field(default="auto", description="Compute quantization: auto, int8, float16, float32")

@@ -119,9 +119,9 @@ class LiveStreamingTranscriber:
 
         try:
             config = get_settings_manager().config
-            return getattr(config, "default_model", "whisper-tiny")
+            return getattr(config, "default_model", "whisper-large-v3-turbo")
         except Exception:
-            return "whisper-tiny"
+            return "whisper-large-v3-turbo"
 
     def set_model(self, model_key: str) -> None:
         """Update the model key used for ongoing or future live transcription passes."""

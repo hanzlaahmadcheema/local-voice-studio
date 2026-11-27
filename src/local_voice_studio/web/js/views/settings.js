@@ -38,7 +38,7 @@ export const SettingsView = {
               <option value="whisper-tiny">Whisper Tiny (~75 MB)</option>
               <option value="whisper-base">Whisper Base (~150 MB)</option>
               <option value="whisper-small">Whisper Small (~500 MB)</option>
-              <option value="whisper-large-v3-turbo">Whisper Large-v3 Turbo (~1.6 GB)</option>
+              <option value="whisper-large-v3-turbo" selected>Whisper Large-v3 Turbo (~1.6 GB)</option>
               <option value="parakeet-ctc-0.6b">Parakeet Unified EN 0.6B</option>
               <option value="mock-engine">Mock Engine</option>
             </select>
@@ -134,7 +134,7 @@ export const SettingsView = {
       const cfg = await API.getConfig();
       this.currentConfig = cfg;
 
-      document.getElementById("cfg-default-model").value = cfg.default_model || "whisper-tiny";
+      document.getElementById("cfg-default-model").value = cfg.default_model || "whisper-large-v3-turbo";
       document.getElementById("cfg-device").value = cfg.device || "auto";
       document.getElementById("cfg-compute-type").value = cfg.compute_type || "auto";
       document.getElementById("cfg-threads").value = cfg.threads || 4;

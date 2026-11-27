@@ -38,10 +38,10 @@ export const RecordView = {
           <div style="display: flex; align-items: center; gap: 8px; background: var(--bg-surface); padding: 4px 10px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); font-size: 0.85rem;">
             <span style="color: var(--text-muted); font-weight: 500;">Active Model:</span>
             <select id="live-model-select" class="form-control" style="padding: 2px 8px; height: 30px; font-size: 0.8rem; width: auto; font-weight: 600;">
-              <option value="whisper-tiny" selected>Whisper Tiny</option>
+              <option value="whisper-tiny">Whisper Tiny</option>
               <option value="whisper-small">Whisper Small</option>
               <option value="whisper-base">Whisper Base</option>
-              <option value="whisper-large-v3-turbo">Whisper Large-v3 Turbo</option>
+              <option value="whisper-large-v3-turbo" selected>Whisper Large-v3 Turbo</option>
             </select>
           </div>
           <span class="status-pill" id="recording-status-badge">
@@ -115,7 +115,7 @@ export const RecordView = {
             <h2 class="card-title">Live Transcript Preview</h2>
             <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;" id="live-stream-status">Waiting for audio capture...</p>
           </div>
-          <span class="badge" id="live-model-badge" style="font-family: var(--font-mono); font-size: 0.75rem;">whisper-tiny</span>
+          <span class="badge" id="live-model-badge" style="font-family: var(--font-mono); font-size: 0.75rem;">whisper-large-v3-turbo</span>
         </div>
         <div class="live-transcript-box" id="live-stream-box">
           <div id="live-committed-sentences" class="committed-sentences">
@@ -162,7 +162,7 @@ export const RecordView = {
 
     try {
       const res = await API.getRecordStatus();
-      const currentModel = res.model || "whisper-tiny";
+      const currentModel = res.model || "whisper-large-v3-turbo";
       if (select.querySelector(`option[value="${currentModel}"]`)) {
         select.value = currentModel;
       }
@@ -196,7 +196,7 @@ export const RecordView = {
   handleLiveTranscript(data) {
     const statusText = document.getElementById("live-stream-status");
     if (statusText) {
-      statusText.textContent = `Streaming (${data.model || "whisper-tiny"})...`;
+      statusText.textContent = `Streaming (${data.model || "whisper-large-v3-turbo"})...`;
     }
     const badge = document.getElementById("live-model-badge");
     if (badge && data.model) badge.textContent = data.model;
@@ -388,7 +388,7 @@ export const RecordView = {
         duration: res.duration_seconds || this.elapsedSeconds,
         processing_time: 0.05,
         real_time_factor: 0.01,
-        model_name: res.model || (document.getElementById("live-model-select")?.value) || "whisper-tiny",
+        model_name: res.model || (document.getElementById("live-model-select")?.value) || "whisper-large-v3-turbo",
         device: "cpu",
         segments: finalized.map((sentence, idx) => ({
           id: idx,

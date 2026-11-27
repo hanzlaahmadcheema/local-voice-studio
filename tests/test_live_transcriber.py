@@ -263,16 +263,16 @@ def test_api_record_model_endpoints():
     assert "model" in data
 
     # 2. Update model
-    res2 = client.post("/api/v1/record/model", json={"model": "whisper-large-v3-turbo"})
+    res2 = client.post("/api/v1/record/model", json={"model": "whisper-small"})
     assert res2.status_code == 200
-    assert res2.json()["model"] == "whisper-large-v3-turbo"
+    assert res2.json()["model"] == "whisper-small"
 
     # Verify persistence
     res3 = client.get("/api/v1/record/model")
-    assert res3.json()["model"] == "whisper-large-v3-turbo"
+    assert res3.json()["model"] == "whisper-small"
 
-    # Reset back to whisper-tiny
-    client.post("/api/v1/record/model", json={"model": "whisper-tiny"})
+    # Reset back to whisper-large-v3-turbo
+    client.post("/api/v1/record/model", json={"model": "whisper-large-v3-turbo"})
 
 
 def test_connection_manager_live_transcript_broadcast():

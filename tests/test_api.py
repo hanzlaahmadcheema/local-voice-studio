@@ -149,7 +149,7 @@ def test_config_lifecycle(client):
     assert reset_res.status_code == 200
     reset_cfg = reset_res.json()
     assert reset_cfg["theme"] == "dark"
-    assert reset_cfg["default_model"] == "whisper-tiny"
+    assert reset_cfg["default_model"] == "whisper-large-v3-turbo"
 
 
 # -------------------------------------------------------------------------

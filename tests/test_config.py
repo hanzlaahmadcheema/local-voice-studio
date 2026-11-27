@@ -10,7 +10,7 @@ from local_voice_studio.config.manager import AppConfig, SettingsManager
 
 def test_app_config_defaults():
     cfg = AppConfig()
-    assert cfg.default_model == "whisper-tiny"
+    assert cfg.default_model == "whisper-large-v3-turbo"
     assert cfg.language == "auto"
     assert cfg.device == "auto"
     assert cfg.compute_type == "auto"
@@ -75,7 +75,7 @@ def test_settings_manager_file_persistence(tmp_path):
     # Reset
     sm2.reset_config()
     assert sm2.config.theme == "dark"
-    assert sm2.config.default_model == "whisper-tiny"
+    assert sm2.config.default_model == "whisper-large-v3-turbo"
     reset_data = json.loads(cfg_file.read_text(encoding="utf-8"))
     assert reset_data["theme"] == "dark"
 

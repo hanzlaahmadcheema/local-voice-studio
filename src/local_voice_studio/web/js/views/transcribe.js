@@ -194,7 +194,7 @@ export const TranscribeView = {
 
     const modelSelect = document.getElementById("batch-model-select");
     const langSelect = document.getElementById("batch-lang-select");
-    const model = modelSelect ? modelSelect.value : "whisper-tiny";
+    const model = modelSelect ? modelSelect.value : "whisper-large-v3-turbo";
     const language = langSelect ? langSelect.value : "auto";
 
     for (const item of this.queue) {
