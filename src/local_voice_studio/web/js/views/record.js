@@ -21,6 +21,7 @@ export const RecordView = {
     this.render();
     await this.populateDevices();
     await this.initModelSelector();
+    await this.initLanguageSelector();
     this.initCanvasMeter();
     this.connectLiveWS();
   },
@@ -32,14 +33,33 @@ export const RecordView = {
           <h1 class="page-title">Live Recording Studio</h1>
           <p class="page-subtitle">Capture microphone audio, save to disk, and transcribe with Whisper.</p>
         </div>
-        <div style="display: flex; gap: var(--space-sm); align-items: center;">
+        <div style="display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 8px; background: var(--bg-surface); padding: 4px 10px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); font-size: 0.85rem;">
-            <span style="color: var(--text-muted); font-weight: 500;">Transcription Model:</span>
+            <span style="color: var(--text-muted); font-weight: 500;">Model:</span>
             <select id="live-model-select" class="form-control" style="padding: 2px 8px; height: 30px; font-size: 0.8rem; width: auto; font-weight: 600;">
               <option value="whisper-tiny">Whisper Tiny</option>
               <option value="whisper-small">Whisper Small</option>
               <option value="whisper-base">Whisper Base</option>
               <option value="whisper-large-v3-turbo" selected>Whisper Large-v3 Turbo</option>
+            </select>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; background: var(--bg-surface); padding: 4px 10px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); font-size: 0.85rem;">
+            <span style="color: var(--text-muted); font-weight: 500;">Language:</span>
+            <select id="live-lang-select" class="form-control" style="padding: 2px 8px; height: 30px; font-size: 0.8rem; width: auto; font-weight: 600;">
+              <option value="auto">Auto-Detect</option>
+              <option value="ur">Urdu (اردو)</option>
+              <option value="en">English</option>
+              <option value="es">Spanish (Español)</option>
+              <option value="fr">French (Français)</option>
+              <option value="de">German (Deutsch)</option>
+              <option value="ar">Arabic (العربية)</option>
+            </select>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; background: var(--bg-surface); padding: 4px 10px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); font-size: 0.85rem;">
+            <span style="color: var(--text-muted); font-weight: 500;">Speed:</span>
+            <select id="live-decoding-mode" class="form-control" style="padding: 2px 8px; height: 30px; font-size: 0.8rem; width: auto; font-weight: 600;">
+              <option value="1" selected>Fast (Beam 1)</option>
+              <option value="5">Accurate (Beam 5)</option>
             </select>
           </div>
           <span class="status-pill" id="recording-status-badge">
@@ -173,6 +193,20 @@ export const RecordView = {
         console.warn("Failed to set live model:", err);
       }
     });
+  },
+
+  async initLanguageSelector() {
+    const langSelect = document.getElementById("live-lang-select");
+    if (!langSelect) return;
+    try {
+      const cfg = await API.getConfig();
+      if (cfg && cfg.general && cfg.general.default_language) {
+        const defaultLang = cfg.general.default_language;
+        if (langSelect.querySelector(`option[value="${defaultLang}"]`)) {
+          langSelect.value = defaultLang;
+        }
+      }
+    } catch (_) {}
   },
 
   connectLiveWS() {
@@ -348,16 +382,27 @@ export const RecordView = {
     const statusText = document.getElementById("live-stream-status");
     const modelSelect = document.getElementById("live-model-select");
     const selectedModel = (modelSelect ? modelSelect.value : "") || "whisper-large-v3-turbo";
+    const langSelect = document.getElementById("live-lang-select");
+    const selectedLang = langSelect ? (langSelect.value === "auto" ? null : langSelect.value) : null;
+    const beamSelect = document.getElementById("live-decoding-mode");
+    const selectedBeam = beamSelect ? parseInt(beamSelect.value, 10) : 1;
+
     if (statusText) {
-      statusText.textContent = `Transcribing recorded audio with Whisper (${selectedModel})...`;
+      statusText.textContent = `Transcribing recorded audio with Whisper (${selectedModel}, Beam ${selectedBeam})...`;
     }
 
     try {
-      const result = await API.transcribePath({
+      const payload = {
         audio_path: audioPath,
         model: selectedModel,
         async_job: false,
-      });
+        beam_size: selectedBeam,
+      };
+      if (selectedLang) {
+        payload.language = selectedLang;
+      }
+
+      const result = await API.transcribePath(payload);
 
       const streamBox = document.getElementById("live-stream-box");
       const isUrdu = result.language === "ur";

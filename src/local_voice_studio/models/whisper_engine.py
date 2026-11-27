@@ -85,7 +85,13 @@ class FasterWhisperEngine(BaseTranscriptionEngine):
         download_root = os.path.expanduser("~/.cache/local_voice_studio/models")
         os.makedirs(download_root, exist_ok=True)
 
-        cpu_threads = max(1, (os.cpu_count() or 4) // 2)
+        try:
+            from local_voice_studio.config.manager import get_settings_manager
+            config = get_settings_manager().config
+            configured_threads = getattr(config, "threads", None)
+        except Exception:
+            configured_threads = None
+        cpu_threads = configured_threads or os.cpu_count() or 4
         logger.info(
             "Loading FasterWhisper model '%s' on %s (%s, threads=%d, local_only=%s)",
             model_name_or_path, self.device, self.compute_type, cpu_threads, local_files_only
@@ -117,10 +123,13 @@ class FasterWhisperEngine(BaseTranscriptionEngine):
         language: Optional[str] = None,
         task: str = "transcribe",
         progress_callback: Optional[Callable[[float, str], None]] = None,
-        beam_size: int = 5,
+        beam_size: int = 1,
         without_timestamps: bool = False,
         vad_filter: bool = True,
         word_timestamps: bool = True,
+        initial_prompt: Optional[str] = None,
+        condition_on_previous_text: bool = False,
+        **kwargs: Any,
     ) -> TranscriptionResult:
         if not self.is_loaded or self._model is None:
             raise RuntimeError("Model is not loaded. Call load() first.")
@@ -133,18 +142,61 @@ class FasterWhisperEngine(BaseTranscriptionEngine):
         else:
             audio_input = str(Path(audio_path).resolve())
 
-        lang = language if language and language != "auto" else None
+        # Enforce task="transcribe" to prevent unwanted auto-translation to English
+        effective_task = "transcribe" if task != "translate" else "translate"
 
-        segments_gen, info = self._model.transcribe(
-            audio_input,
-            language=lang,
-            task=task,
-            beam_size=beam_size,
-            without_timestamps=without_timestamps,
-            vad_filter=vad_filter,
-            vad_parameters=dict(min_silence_duration_ms=500) if vad_filter else None,
-            word_timestamps=word_timestamps and not without_timestamps,
-        )
+        URDU_INITIAL_PROMPT = "یہ ایک اردو گفتگو ہے جس میں اردو زبان بولی گئی ہے۔"
+        prompt = initial_prompt
+        clean_lang = language.lower().strip() if language and language != "auto" else None
+
+        if clean_lang == "ur":
+            if not prompt:
+                prompt = URDU_INITIAL_PROMPT
+        elif clean_lang is None and hasattr(self._model, "detect_language"):
+            try:
+                from faster_whisper.audio import decode_audio
+
+                if isinstance(audio_path, np.ndarray):
+                    audio_arr = audio_path
+                else:
+                    audio_arr = decode_audio(audio_input, sampling_rate=16000)
+
+                detected_lang, prob, all_probs = self._model.detect_language(audio_arr)
+                probs_dict = dict(all_probs) if all_probs else {}
+                ur_prob = probs_dict.get("ur", 0.0)
+                hi_prob = probs_dict.get("hi", 0.0)
+
+                if (detected_lang == "hi" and ur_prob > 0.05) or (detected_lang == "ur"):
+                    clean_lang = "ur"
+                    if not prompt:
+                        prompt = URDU_INITIAL_PROMPT
+                    logger.info("Language detection resolved to Urdu script (ur_prob=%.3f, hi_prob=%.3f)", ur_prob, hi_prob)
+                elif all_probs and len(all_probs) >= 2:
+                    top_two = [p[0] for p in all_probs[:2]]
+                    if ("ur" in top_two and "hi" in top_two) or (ur_prob > 0.15 and hi_prob > 0.15):
+                        clean_lang = "ur"
+                        if not prompt:
+                            prompt = URDU_INITIAL_PROMPT
+                        logger.info("Competing Hindustani candidates (%s) normalized to Urdu script", top_two)
+            except Exception as det_err:
+                logger.debug("Language pre-detection exception: %s", det_err)
+
+        transcribe_args: dict[str, Any] = {
+            "language": clean_lang,
+            "task": effective_task,
+            "beam_size": beam_size,
+            "initial_prompt": prompt,
+            "condition_on_previous_text": condition_on_previous_text,
+            "without_timestamps": without_timestamps,
+            "vad_filter": vad_filter,
+            "vad_parameters": dict(min_silence_duration_ms=500) if vad_filter else None,
+            "word_timestamps": word_timestamps and not without_timestamps,
+        }
+        for k, v in kwargs.items():
+            if k not in transcribe_args:
+                transcribe_args[k] = v
+
+        segments_gen, info = self._model.transcribe(audio_input, **transcribe_args)
 
         segments: list[TranscriptionSegment] = []
         full_text_parts: list[str] = []
@@ -181,10 +233,17 @@ class FasterWhisperEngine(BaseTranscriptionEngine):
 
         rtf = elapsed / total_duration if total_duration > 0 else 0.0
 
+        # Determine reported language
+        reported_lang = clean_lang or getattr(info, "language", None) or "en"
+        if reported_lang == "hi":
+            all_p = dict(getattr(info, "all_language_probs", None) or [])
+            if all_p.get("ur", 0.0) > 0.05:
+                reported_lang = "ur"
+
         return TranscriptionResult(
             text=" ".join(full_text_parts),
             segments=segments,
-            language=info.language or (lang or "en"),
+            language=reported_lang,
             duration=total_duration,
             processing_time=elapsed,
             real_time_factor=rtf,

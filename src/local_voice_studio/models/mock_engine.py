@@ -52,10 +52,13 @@ class MockTranscriptionEngine(BaseTranscriptionEngine):
         language: Optional[str] = None,
         task: str = "transcribe",
         progress_callback: Optional[Callable[[float, str], None]] = None,
-        beam_size: int = 5,
+        beam_size: int = 1,
         without_timestamps: bool = False,
         vad_filter: bool = True,
         word_timestamps: bool = True,
+        initial_prompt: Optional[str] = None,
+        condition_on_previous_text: bool = False,
+        **kwargs: Any,
     ) -> TranscriptionResult:
         if not self.is_loaded:
             self.load()
@@ -82,8 +85,12 @@ class MockTranscriptionEngine(BaseTranscriptionEngine):
                 time.sleep(self.simulated_latency / 2)
 
         # Select mock script based on target language
-        lang = language if language and language != "auto" else "en"
-        is_interim = (beam_size == 1 or without_timestamps)
+        lang = language.lower().strip() if language and language != "auto" else "en"
+        # Hindustani resolution: resolve to Urdu script per TASK-ENG-010
+        if lang == "hi" or (initial_prompt and "اردو" in initial_prompt):
+            lang = "ur"
+
+        is_interim = without_timestamps
 
         if self.custom_text:
             if is_interim:

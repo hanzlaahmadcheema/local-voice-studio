@@ -219,6 +219,7 @@ def test_transcribe_synchronous_path(client, sample_wav_file):
             "audio_path": str(sample_wav_file),
             "model": "mock-engine",
             "language": "ur",
+            "beam_size": 1,
             "async_job": False,
         },
     )

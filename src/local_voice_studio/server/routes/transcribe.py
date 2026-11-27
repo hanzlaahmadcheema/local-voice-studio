@@ -27,6 +27,7 @@ class TranscribeRequest(BaseModel):
     model: Optional[str] = None
     language: Optional[str] = None
     task: str = "transcribe"
+    beam_size: Optional[int] = None
     async_job: bool = False
     save_to_history: bool = True
 
@@ -39,6 +40,7 @@ async def transcribe_audio(
     model: Optional[str] = Form(None),
     language: Optional[str] = Form(None),
     task: str = Form("transcribe"),
+    beam_size: Optional[int] = Form(None),
     async_job: bool = Form(False),
     save_to_history: bool = Form(True),
 ) -> Dict[str, Any]:
@@ -113,11 +115,15 @@ async def transcribe_audio(
         model_service = get_model_service()
         engine = model_service.load_model(selected_model)
 
-        result: TranscriptionResult = engine.transcribe(
-            audio_path=resolved_audio_path,
-            language=selected_lang,
-            task=task,
-        )
+        kwargs = {
+            "audio_path": resolved_audio_path,
+            "language": selected_lang,
+            "task": task,
+        }
+        if beam_size is not None:
+            kwargs["beam_size"] = beam_size
+
+        result: TranscriptionResult = engine.transcribe(**kwargs)
 
         res_dict = result.to_dict()
 
@@ -187,11 +193,15 @@ def transcribe_by_path(req: TranscribeRequest) -> Dict[str, Any]:
         model_service = get_model_service()
         engine = model_service.load_model(selected_model)
 
-        result = engine.transcribe(
-            audio_path=audio_file,
-            language=selected_lang,
-            task=req.task,
-        )
+        kwargs = {
+            "audio_path": audio_file,
+            "language": selected_lang,
+            "task": req.task,
+        }
+        if req.beam_size is not None:
+            kwargs["beam_size"] = req.beam_size
+
+        result = engine.transcribe(**kwargs)
         res_dict = result.to_dict()
 
         if req.save_to_history:
