@@ -424,6 +424,41 @@ def batch_cmd(input_path: str, output_dir: str, model: str, language: str, expor
 
 
 # -------------------------------------------------------------------------
+# Command: browser (Web UI in default browser)
+# -------------------------------------------------------------------------
+
+@cli.command("browser")
+@click.option("-h", "--host", type=str, default=None, help="Host address (default: 127.0.0.1).")
+@click.option("-p", "--port", type=int, default=8000, help="Server port (default: 8000).")
+@click.option("--no-open", is_flag=True, default=False, help="Suppress auto-opening browser window.")
+def browser_cmd(host: Optional[str], port: int, no_open: bool):
+    """Start local web server and open Local Voice Studio in default browser."""
+    import threading
+    import webbrowser
+    import uvicorn
+
+    cfg = get_settings_manager().config
+    bind_host = host or cfg.server_host or "127.0.0.1"
+    bind_port = port or cfg.server_port or 8000
+
+    url = f"http://{bind_host}:{bind_port}"
+    click.echo(f"Starting Local Voice Studio Web UI at {url}...")
+
+    if not no_open:
+        timer = threading.Timer(0.8, webbrowser.open, args=[url])
+        timer.daemon = True
+        timer.start()
+
+    uvicorn.run(
+        "local_voice_studio.server.app:app",
+        host=bind_host,
+        port=bind_port,
+        log_level="info",
+        reload=False,
+    )
+
+
+# -------------------------------------------------------------------------
 # Command: watch (Watched Folder Auto-Transcription Daemon)
 # -------------------------------------------------------------------------
 

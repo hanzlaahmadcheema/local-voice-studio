@@ -21,6 +21,11 @@ export PYTHONPATH="$SCRIPT_DIR/src:${PYTHONPATH:-}"
 
 # Parse subcommands
 case "${1:-}" in
+    browser|--browser)
+        shift
+        echo "Starting Local Voice Studio in browser..."
+        exec "$PYTHON_BIN" -m local_voice_studio browser "$@"
+        ;;
     gui|--gui)
         shift
         echo "Starting Local Voice Studio GUI..."
@@ -46,9 +51,11 @@ case "${1:-}" in
         echo ""
         echo "Modes:"
         echo "  (no args)             Launch Qt Desktop GUI"
+        echo "  browser               Launch Web UI in default browser (127.0.0.1:8000)"
         echo "  gui                   Launch Qt Desktop GUI"
         echo "  server                Launch FastAPI HTTP/WebSocket server (127.0.0.1:8000)"
-        echo "  cli [COMMAND]...      Run CLI command (record, transcribe, batch, info, models)"
+        echo "  watch [FOLDER]        Watch folder for auto-transcription"
+        echo "  cli [COMMAND]...      Run CLI command"
         echo "  test                  Run test suite"
         echo "  help                  Show this help overview"
         echo ""
@@ -56,12 +63,14 @@ case "${1:-}" in
         echo "  ./run.sh info"
         echo "  ./run.sh record -d 5 -o output.wav"
         echo "  ./run.sh transcribe output.wav --model tiny"
+        echo "  ./run.sh watch ./audio_in/ -o ./transcripts/"
+        echo "  ./run.sh browser"
         echo "  ./run.sh server"
         echo ""
         echo "Underlying CLI Help:"
         exec "$PYTHON_BIN" -m local_voice_studio --help
         ;;
-    record|transcribe|batch|info|models|config|system|server|history|benchmark)
+    record|transcribe|batch|info|models|config|system|server|browser|history|benchmark|watch)
         exec "$PYTHON_BIN" -m local_voice_studio "$@"
         ;;
     "")

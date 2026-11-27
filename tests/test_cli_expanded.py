@@ -25,7 +25,7 @@ def test_cli_version_and_help():
     runner = CliRunner()
     result = runner.invoke(cli, ["--help"])
     assert result.exit_code == 0
-    for cmd in ["record", "transcribe", "batch", "models", "config", "system", "server", "history", "benchmark"]:
+    for cmd in ["record", "transcribe", "batch", "browser", "watch", "models", "config", "system", "server", "history", "benchmark"]:
         assert cmd in result.output
 
 
@@ -155,6 +155,17 @@ def test_cli_transcribe_standalone_json(test_audio_file):
         data = json.loads(res.output)
         assert data["text"] == "Hello world test transcription."
         assert data["language"] == "en"
+
+
+def test_cli_browser_command():
+    """Test Click CLI invocation for browser command help."""
+    runner = CliRunner()
+    result = runner.invoke(cli, ["browser", "--help"])
+    assert result.exit_code == 0
+    assert "Start local web server and open Local Voice Studio" in result.output
+    assert "--host" in result.output
+    assert "--port" in result.output
+    assert "--no-open" in result.output
 
 
 def test_cli_benchmark_mock():
