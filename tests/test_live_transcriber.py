@@ -340,6 +340,23 @@ def test_record_service_saved_file_fallback_on_zero_sentences():
             p.unlink()
 
 
+def test_record_service_classic_record_save_flow():
+    from pathlib import Path
+
+    service = RecordService(enable_streaming=False)
+    status = service.start_recording(backend="virtual", model="whisper-large-v3-turbo")
+    assert status["state"] == "recording"
+    assert status["model"] == "whisper-large-v3-turbo"
+
+    stop_res = service.stop_recording(output_path="test_classic_rec.wav")
+    assert stop_res["status"] == "stopped"
+    assert "output_path" in stop_res
+    p = Path(stop_res["output_path"])
+    assert p.exists()
+    assert stop_res["finalized_sentences"] == []
+    p.unlink()
+
+
 def test_connection_manager_live_transcript_broadcast():
     # Test that ConnectionManager formats live transcript events without crashing
     payload = {

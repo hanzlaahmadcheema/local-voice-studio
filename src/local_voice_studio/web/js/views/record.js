@@ -1,5 +1,5 @@
 /**
- * View 2: Live Recording Studio with 60 FPS Canvas VU Meter
+ * View 2: Live Recording Studio with 60 FPS Canvas VU Meter & Classic Record-Save-Transcribe Flow
  */
 import { API } from "../api.js";
 
@@ -9,7 +9,6 @@ export const RecordView = {
   elapsedSeconds: 0,
   ws: null,
   animationId: null,
-  committedSentences: [],
 
   // Ballistics state
   currentDb: -60.0,
@@ -19,7 +18,6 @@ export const RecordView = {
 
   async init(container) {
     this.container = container;
-    this.committedSentences = [];
     this.render();
     await this.populateDevices();
     await this.initModelSelector();
@@ -32,11 +30,11 @@ export const RecordView = {
       <div class="page-title-row">
         <div>
           <h1 class="page-title">Live Recording Studio</h1>
-          <p class="page-subtitle">Real-time local microphone capture with two-pass streaming speech recognition.</p>
+          <p class="page-subtitle">Capture microphone audio, save to disk, and transcribe with Whisper.</p>
         </div>
         <div style="display: flex; gap: var(--space-sm); align-items: center;">
           <div style="display: flex; align-items: center; gap: 8px; background: var(--bg-surface); padding: 4px 10px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); font-size: 0.85rem;">
-            <span style="color: var(--text-muted); font-weight: 500;">Active Model:</span>
+            <span style="color: var(--text-muted); font-weight: 500;">Transcription Model:</span>
             <select id="live-model-select" class="form-control" style="padding: 2px 8px; height: 30px; font-size: 0.8rem; width: auto; font-weight: 600;">
               <option value="whisper-tiny">Whisper Tiny</option>
               <option value="whisper-small">Whisper Small</option>
@@ -108,20 +106,17 @@ export const RecordView = {
         </div>
       </div>
 
-      <!-- Real-Time Streaming Transcript Output -->
+      <!-- Clean High-Clarity Transcription Output Card -->
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Live Transcript Preview</h2>
-            <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;" id="live-stream-status">Waiting for audio capture...</p>
+            <h2 class="card-title">Transcription Output</h2>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;" id="live-stream-status">Ready to record. Press 'Start Recording' to capture microphone audio.</p>
           </div>
           <span class="badge" id="live-model-badge" style="font-family: var(--font-mono); font-size: 0.75rem;">whisper-large-v3-turbo</span>
         </div>
         <div class="live-transcript-box" id="live-stream-box">
-          <div id="live-committed-sentences" class="committed-sentences">
-            <p style="color: var(--text-muted); font-style: italic; margin: 0;" id="live-empty-hint">Words will stream here in real-time as you speak, with automatic sentence correction upon pause...</p>
-          </div>
-          <div id="live-interim-sentence" class="interim-sentence" style="display: none;"></div>
+          <p style="color: var(--text-muted); font-style: italic; margin: 0;" id="live-empty-hint">Ready to record. Press 'Start Recording' to capture microphone audio.</p>
         </div>
         <div style="display: flex; gap: var(--space-sm); margin-top: var(--space-md); justify-content: flex-end;">
           <button class="btn btn-secondary" id="btn-open-workspace" style="display: none;">Open in Workspace Editor</button>
@@ -187,57 +182,8 @@ export const RecordView = {
     this.ws = API.connectLiveWS((data) => {
       if (data.event === "audio_level") {
         this.targetDb = data.dbfs;
-      } else if (data.event === "live_transcript") {
-        this.handleLiveTranscript(data);
       }
     });
-  },
-
-  handleLiveTranscript(data) {
-    const statusText = document.getElementById("live-stream-status");
-    if (statusText) {
-      statusText.textContent = `Streaming (${data.model || "whisper-large-v3-turbo"})...`;
-    }
-    const badge = document.getElementById("live-model-badge");
-    if (badge && data.model) badge.textContent = data.model;
-
-    const emptyHint = document.getElementById("live-empty-hint");
-    if (emptyHint) emptyHint.style.display = "none";
-
-    const committedEl = document.getElementById("live-committed-sentences");
-    const interimEl = document.getElementById("live-interim-sentence");
-    if (!committedEl || !interimEl) return;
-
-    const isUrdu = /[\u0600-\u06FF]/.test(data.text);
-
-    if (data.is_final) {
-      interimEl.textContent = "";
-      interimEl.style.display = "none";
-
-      if (data.text && data.text.trim()) {
-        const sentenceText = data.text.trim();
-        this.committedSentences.push(sentenceText);
-
-        const p = document.createElement("p");
-        p.className = `committed-sentence ${isUrdu ? "urdu-text" : ""}`;
-        p.textContent = sentenceText;
-        committedEl.appendChild(p);
-
-        const box = document.getElementById("live-stream-box");
-        if (box) box.scrollTop = box.scrollHeight;
-      }
-    } else {
-      interimEl.style.display = "block";
-      if (isUrdu) {
-        interimEl.classList.add("urdu-text");
-      } else {
-        interimEl.classList.remove("urdu-text");
-      }
-      interimEl.innerHTML = `${escapeHtml(data.text)}<span class="typing-cursor"></span>`;
-
-      const box = document.getElementById("live-stream-box");
-      if (box) box.scrollTop = box.scrollHeight;
-    }
   },
 
   initCanvasMeter() {
@@ -314,16 +260,16 @@ export const RecordView = {
         const srVal = srSelect ? parseInt(srSelect.value, 10) : 16000;
         const modelVal = modelSelect ? modelSelect.value : undefined;
 
-        this.committedSentences = [];
-        const committedEl = document.getElementById("live-committed-sentences");
-        if (committedEl) committedEl.innerHTML = "";
-        const interimEl = document.getElementById("live-interim-sentence");
-        if (interimEl) {
-          interimEl.textContent = "";
-          interimEl.style.display = "none";
+        const streamBox = document.getElementById("live-stream-box");
+        if (streamBox) {
+          streamBox.innerHTML = `<p style="color: var(--text-muted); font-style: italic; margin: 0;">Recording in progress... Speak clearly into your microphone.</p>`;
         }
-        const emptyHint = document.getElementById("live-empty-hint");
-        if (emptyHint) emptyHint.style.display = "none";
+        const statusText = document.getElementById("live-stream-status");
+        if (statusText) {
+          statusText.textContent = "Recording in progress... Speak clearly into your microphone.";
+        }
+        const openBtn = document.getElementById("btn-open-workspace");
+        if (openBtn) openBtn.style.display = "none";
 
         await API.startRecording({
           device: deviceVal || undefined,
@@ -365,66 +311,33 @@ export const RecordView = {
       this.state = "stopped";
       this.updateUiState();
 
-      const interimEl = document.getElementById("live-interim-sentence");
-      if (interimEl) {
-        interimEl.textContent = "";
-        interimEl.style.display = "none";
-      }
+      const modelSelect = document.getElementById("live-model-select");
+      const selectedModel = (modelSelect ? modelSelect.value : "") || res.model || "whisper-large-v3-turbo";
 
+      const streamBox = document.getElementById("live-stream-box");
       const statusText = document.getElementById("live-stream-status");
-      if (statusText) statusText.textContent = "Recording stopped. Assembling transcript...";
-
-      const finalized = (res.finalized_sentences && res.finalized_sentences.length > 0)
-        ? res.finalized_sentences
-        : this.committedSentences;
-      const fullText = (res.live_transcript || finalized.join(" ") || "").trim();
-
-      // If zero sentences captured but an audio file was saved, fallback to transcribing the saved file
-      if (finalized.length === 0 && res.output_path) {
-        if (statusText) statusText.textContent = "Transcribing recorded audio...";
-        await this.transcribeSavedFile(res.output_path);
-        const openBtn = document.getElementById("btn-open-workspace");
-        if (openBtn) openBtn.style.display = "inline-flex";
-        if (statusText) statusText.textContent = "Completed (transcribed from saved file)";
-        return;
-      }
-
-      const isUrdu = /[\u0600-\u06FF]/.test(fullText);
-
-      // Create transcript result object for Workspace
-      const transcriptResult = {
-        text: fullText,
-        language: isUrdu ? "ur" : "en",
-        duration: res.duration_seconds || this.elapsedSeconds,
-        processing_time: 0.05,
-        real_time_factor: 0.01,
-        model_name: res.model || (document.getElementById("live-model-select")?.value) || "whisper-large-v3-turbo",
-        device: "cpu",
-        segments: finalized.map((sentence, idx) => ({
-          id: idx,
-          start: idx * 2.5,
-          end: (idx + 1) * 2.5,
-          text: sentence,
-          words: sentence.split(/\s+/).map((w, wIdx) => ({
-            word: w,
-            start: idx * 2.5 + wIdx * 0.35,
-            end: idx * 2.5 + (wIdx + 1) * 0.35,
-            probability: 0.98,
-          })),
-        })),
-      };
-
-      if (window.setActiveTranscript && fullText) {
-        window.setActiveTranscript(transcriptResult);
-      }
-
-      const openBtn = document.getElementById("btn-open-workspace");
-      if (openBtn) {
-        openBtn.style.display = "inline-flex";
-      }
 
       if (statusText) {
-        statusText.textContent = `Completed (${finalized.length} sentences captured)`;
+        statusText.textContent = `Transcribing recorded audio with Whisper (${selectedModel})...`;
+      }
+
+      if (streamBox) {
+        streamBox.innerHTML = `
+          <div style="color: var(--status-success); font-weight: 600; margin-bottom: 8px;">
+            ✓ Audio saved successfully: ${escapeHtml(res.filename || "recording.wav")} (${res.duration_seconds || this.elapsedSeconds}s)
+          </div>
+          <div style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 12px; font-family: var(--font-mono);">
+            Path: ${escapeHtml(res.output_path || "")}
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; color: var(--text-secondary);">
+            <span class="spinner" style="width: 16px; height: 16px; border: 2px solid var(--border-subtle); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite;"></span>
+            Transcribing with Whisper (${escapeHtml(selectedModel)})...
+          </div>
+        `;
+      }
+
+      if (res.output_path) {
+        await this.transcribeSavedFile(res.output_path);
       }
     } catch (err) {
       alert("Failed to stop recording: " + err.message);
@@ -433,30 +346,57 @@ export const RecordView = {
 
   async transcribeSavedFile(audioPath) {
     const statusText = document.getElementById("live-stream-status");
-    if (statusText) statusText.textContent = "Transcribing recorded audio...";
+    const modelSelect = document.getElementById("live-model-select");
+    const selectedModel = (modelSelect ? modelSelect.value : "") || "whisper-large-v3-turbo";
+    if (statusText) {
+      statusText.textContent = `Transcribing recorded audio with Whisper (${selectedModel})...`;
+    }
 
     try {
       const result = await API.transcribePath({
         audio_path: audioPath,
+        model: selectedModel,
         async_job: false,
       });
 
       const streamBox = document.getElementById("live-stream-box");
       const isUrdu = result.language === "ur";
-      streamBox.innerHTML = `
-        <div style="color: var(--status-success); font-weight: 600; margin-bottom: 8px;">
-          ✓ Transcription Complete [${result.language.toUpperCase()}]
-        </div>
-        <div class="${isUrdu ? "urdu-text" : ""}" style="background-color: var(--bg-surface); padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);">
-          ${escapeHtml(result.text)}
-        </div>
-      `;
+      if (streamBox) {
+        streamBox.innerHTML = `
+          <div style="color: var(--status-success); font-weight: 600; margin-bottom: 8px;">
+            ✓ Transcription Complete [${(result.language || "en").toUpperCase()}]
+          </div>
+          <div class="${isUrdu ? "urdu-text" : ""}" style="background-color: var(--bg-surface); padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); white-space: pre-wrap; line-height: 1.6;">
+            ${escapeHtml(result.text || "")}
+          </div>
+        `;
+      }
 
-      if (window.setActiveTranscript) {
+      if (window.setActiveTranscript && result) {
         window.setActiveTranscript(result);
       }
+      const openBtn = document.getElementById("btn-open-workspace");
+      if (openBtn) {
+        openBtn.style.display = "inline-flex";
+      }
+      if (statusText) {
+        statusText.textContent = `Transcription complete [${(result.language || "en").toUpperCase()}] (${result.duration || 0}s audio)`;
+      }
+      return result;
     } catch (err) {
       console.warn("Auto-transcribe error:", err);
+      if (statusText) {
+        statusText.textContent = "Transcription error: " + err.message;
+      }
+      const streamBox = document.getElementById("live-stream-box");
+      if (streamBox) {
+        streamBox.innerHTML += `
+          <div style="color: var(--status-error); margin-top: 8px;">
+            Transcription failed: ${escapeHtml(err.message)}
+          </div>
+        `;
+      }
+      return null;
     }
   },
 
@@ -466,22 +406,16 @@ export const RecordView = {
       API.stopRecording().catch(() => {});
       this.state = "idle";
       this.elapsedSeconds = 0;
-      this.committedSentences = [];
       const timerEl = document.getElementById("record-timer");
       if (timerEl) timerEl.textContent = "00:00:00";
-      const committedEl = document.getElementById("live-committed-sentences");
-      if (committedEl) {
-        committedEl.innerHTML = `<p style="color: var(--text-muted); font-style: italic; margin: 0;" id="live-empty-hint">Words will stream here in real-time as you speak, with automatic sentence correction upon pause...</p>`;
-      }
-      const interimEl = document.getElementById("live-interim-sentence");
-      if (interimEl) {
-        interimEl.textContent = "";
-        interimEl.style.display = "none";
+      const streamBox = document.getElementById("live-stream-box");
+      if (streamBox) {
+        streamBox.innerHTML = `<p style="color: var(--text-muted); font-style: italic; margin: 0;" id="live-empty-hint">Ready to record. Press 'Start Recording' to capture microphone audio.</p>`;
       }
       const openBtn = document.getElementById("btn-open-workspace");
       if (openBtn) openBtn.style.display = "none";
       const statusText = document.getElementById("live-stream-status");
-      if (statusText) statusText.textContent = "Waiting for audio capture...";
+      if (statusText) statusText.textContent = "Ready to record. Press 'Start Recording' to capture microphone audio.";
       this.updateUiState();
     }
   },

@@ -104,14 +104,14 @@ def test_api_status_preserved(client):
 
 
 def test_live_recording_ui_elements(client):
-    """Verify record.js and styles.css contain two-pass live streaming UI elements."""
+    """Verify record.js and styles.css contain recording view UI elements."""
     js_res = client.get("/js/views/record.js")
     assert js_res.status_code == 200
     js_text = js_res.text
     assert "live-model-select" in js_text
-    assert "live-committed-sentences" in js_text
-    assert "live-interim-sentence" in js_text
-    assert "live_transcript" in js_text
+    assert "transcribeSavedFile" in js_text
+    assert "btn-open-workspace" in js_text
+    assert "live-stream-box" in js_text
 
     css_res = client.get("/css/styles.css")
     assert css_res.status_code == 200
