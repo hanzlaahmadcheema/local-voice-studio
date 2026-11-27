@@ -16,6 +16,10 @@ from local_voice_studio.core.recorder import (
     AudioRecorderError,
     RecorderState,
 )
+from local_voice_studio.server.live_transcriber import (
+    LiveStreamingTranscriber,
+    get_live_transcriber,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +27,7 @@ logger = logging.getLogger(__name__)
 class RecordService:
     """Manages server-side microphone audio recording sessions and live VU level streaming."""
 
-    def __init__(self):
+    def __init__(self, live_transcriber: Optional[LiveStreamingTranscriber] = None):
         self._lock = threading.RLock()
         self._level_listeners: List[Callable[[AudioLevelInfo], None]] = []
         self._latest_level: AudioLevelInfo = AudioLevelInfo(
@@ -33,7 +37,21 @@ class RecordService:
             normalized=0.0,
             timestamp=time.time(),
         )
-        self._recorder = AudioRecorder(on_level_callback=self._on_audio_level)
+        self._live_transcriber = live_transcriber or get_live_transcriber()
+        self._recorder = AudioRecorder(
+            on_level_callback=self._on_audio_level,
+            on_chunk_callback=self._on_audio_chunk,
+        )
+
+    @property
+    def live_transcriber(self) -> LiveStreamingTranscriber:
+        return self._live_transcriber
+
+    def _on_audio_chunk(self, chunk: Any) -> None:
+        try:
+            self._live_transcriber.process_audio_chunk(chunk)
+        except Exception as e:
+            logger.debug("Error forwarding chunk to LiveStreamingTranscriber: %s", e)
 
     def _on_audio_level(self, level: AudioLevelInfo) -> None:
         with self._lock:
@@ -69,7 +87,7 @@ class RecordService:
             return self._latest_level
 
     def get_status(self) -> Dict[str, Any]:
-        """Return current recorder state, duration, and level metrics."""
+        """Return current recorder state, duration, model, and level metrics."""
         level = self.current_level
         return {
             "state": self.state.value,
@@ -81,6 +99,8 @@ class RecordService:
                 "normalized": round(level.normalized, 4),
             },
             "backend": self._recorder.active_backend_name,
+            "model": self._live_transcriber.active_model_key,
+            "sentences_count": len(self._live_transcriber.get_finalized_sentences()),
         }
 
     def start_recording(
@@ -89,6 +109,7 @@ class RecordService:
         sample_rate: Optional[int] = None,
         channels: Optional[int] = None,
         backend: Optional[str] = None,
+        model: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Start a new recording session."""
         with self._lock:
@@ -102,6 +123,10 @@ class RecordService:
             self._recorder.channels = ch
             self._recorder.backend_preference = back
 
+            if model:
+                self._live_transcriber.set_model(model)
+            self._live_transcriber.start()
+
             self._recorder.start(device=dev)
             return self.get_status()
 
@@ -109,12 +134,14 @@ class RecordService:
         """Pause active recording."""
         with self._lock:
             self._recorder.pause()
+            self._live_transcriber.pause()
             return self.get_status()
 
     def resume_recording(self) -> Dict[str, Any]:
         """Resume paused recording."""
         with self._lock:
             self._recorder.resume()
+            self._live_transcriber.resume()
             return self.get_status()
 
     def stop_recording(
@@ -145,6 +172,7 @@ class RecordService:
 
             duration_before_stop = self.current_duration
             self._recorder.stop()
+            finalized_sentences = self._live_transcriber.stop()
             saved_path = self._recorder.save(output_path=save_dest, format=format)
             meta = self._recorder.get_metadata()
 
@@ -156,6 +184,9 @@ class RecordService:
                 "sample_rate": meta.sample_rate,
                 "channels": meta.channels,
                 "backend_used": meta.backend_used,
+                "finalized_sentences": finalized_sentences,
+                "live_transcript": " ".join(finalized_sentences).strip(),
+                "model": self._live_transcriber.active_model_key,
             }
 
 

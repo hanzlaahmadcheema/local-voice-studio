@@ -82,6 +82,10 @@ export const API = {
 
   // Recording
   getRecordStatus() { return this.request("/record/status"); },
+  getLiveModel() { return this.request("/record/model"); },
+  setLiveModel(model) {
+    return this.request("/record/model", { method: "POST", body: JSON.stringify({ model }) });
+  },
   startRecording(opts = {}) {
     return this.request("/record/start", { method: "POST", body: JSON.stringify(opts) });
   },

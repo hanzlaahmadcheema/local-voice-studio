@@ -347,6 +347,7 @@ class AudioRecorder:
         backend_preference: str = "auto",
         on_level_callback: Optional[Callable[[AudioLevelInfo], None]] = None,
         on_state_change: Optional[Callable[[RecorderState], None]] = None,
+        on_chunk_callback: Optional[Callable[[np.ndarray], None]] = None,
     ):
         self.sample_rate = sample_rate
         self.channels = channels
@@ -354,9 +355,11 @@ class AudioRecorder:
         self.backend_preference = backend_preference
         self.on_level_callback = on_level_callback
         self.on_state_change = on_state_change
+        self.on_chunk_callback = on_chunk_callback
 
         self._state = RecorderState.IDLE
         self._lock = threading.RLock()
+        self._chunk_listeners: List[Callable[[np.ndarray], None]] = []
 
         # Buffer accumulation
         self._recorded_chunks: List[np.ndarray] = []
@@ -421,6 +424,18 @@ class AudioRecorder:
                 backend_used=self._active_backend_name,
                 state=self._state,
             )
+
+    def add_chunk_listener(self, listener: Callable[[np.ndarray], None]) -> None:
+        """Register a callback for raw audio chunks during active recording."""
+        with self._lock:
+            if listener not in self._chunk_listeners:
+                self._chunk_listeners.append(listener)
+
+    def remove_chunk_listener(self, listener: Callable[[np.ndarray], None]) -> None:
+        """Unregister a raw audio chunk listener."""
+        with self._lock:
+            if listener in self._chunk_listeners:
+                self._chunk_listeners.remove(listener)
 
     # -------------------------------------------------------------------------
     # State Machine Controls
@@ -677,3 +692,16 @@ class AudioRecorder:
                 with self._lock:
                     self._recorded_chunks.append(chunk)
                     self._total_frames += len(chunk)
+                    listeners = list(self._chunk_listeners)
+
+                if self.on_chunk_callback is not None:
+                    try:
+                        self.on_chunk_callback(chunk)
+                    except Exception as e:
+                        logger.debug("Error in on_chunk_callback: %s", e)
+
+                for listener in listeners:
+                    try:
+                        listener(chunk)
+                    except Exception as e:
+                        logger.debug("Error in chunk listener: %s", e)

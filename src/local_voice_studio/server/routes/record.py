@@ -20,6 +20,11 @@ class StartRecordRequest(BaseModel):
     sample_rate: Optional[int] = None
     channels: Optional[int] = None
     backend: Optional[str] = None
+    model: Optional[str] = None
+
+
+class SetLiveModelRequest(BaseModel):
+    model: str
 
 
 class StopRecordRequest(BaseModel):
@@ -34,6 +39,21 @@ def get_record_status() -> Dict[str, Any]:
     return service.get_status()
 
 
+@router.get("/model")
+def get_live_model() -> Dict[str, Any]:
+    """Get the active model key configured for live streaming transcription."""
+    service = get_record_service()
+    return {"model": service.live_transcriber.active_model_key}
+
+
+@router.post("/model")
+def set_live_model(req: SetLiveModelRequest) -> Dict[str, Any]:
+    """Set the active model key used for live streaming transcription."""
+    service = get_record_service()
+    service.live_transcriber.set_model(req.model)
+    return {"success": True, "model": service.live_transcriber.active_model_key}
+
+
 @router.post("/start")
 def start_recording(req: Optional[StartRecordRequest] = None) -> Dict[str, Any]:
     """Start audio recording using system audio capture backend."""
@@ -43,12 +63,14 @@ def start_recording(req: Optional[StartRecordRequest] = None) -> Dict[str, Any]:
         sample_rate = req.sample_rate if req else None
         channels = req.channels if req else None
         backend = req.backend if req else None
+        model = req.model if req else None
 
         return service.start_recording(
             device=device,
             sample_rate=sample_rate,
             channels=channels,
             backend=backend,
+            model=model,
         )
     except AudioRecorderError as are:
         raise HTTPException(status_code=400, detail=str(are)) from are

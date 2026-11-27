@@ -101,3 +101,21 @@ def test_api_status_preserved(client):
     data = res.json()
     assert data["name"] == "Local Voice Studio"
     assert data["status"] == "online"
+
+
+def test_live_recording_ui_elements(client):
+    """Verify record.js and styles.css contain two-pass live streaming UI elements."""
+    js_res = client.get("/js/views/record.js")
+    assert js_res.status_code == 200
+    js_text = js_res.text
+    assert "live-model-select" in js_text
+    assert "live-committed-sentences" in js_text
+    assert "live-interim-sentence" in js_text
+    assert "live_transcript" in js_text
+
+    css_res = client.get("/css/styles.css")
+    assert css_res.status_code == 200
+    css_text = css_res.text
+    assert ".committed-sentence" in css_text
+    assert ".interim-sentence" in css_text
+    assert ".typing-cursor" in css_text

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from pathlib import Path
-from typing import Callable, Optional, Union
+from typing import Any, Callable, Optional, Union
 
 from local_voice_studio.models.base import (
     BaseTranscriptionEngine,
@@ -52,10 +52,14 @@ class ParakeetEngine(BaseTranscriptionEngine):
 
     def transcribe(
         self,
-        audio_path: Union[str, Path],
+        audio_path: Union[str, Path, Any],
         language: Optional[str] = None,
         task: str = "transcribe",
         progress_callback: Optional[Callable[[float, str], None]] = None,
+        beam_size: int = 5,
+        without_timestamps: bool = False,
+        vad_filter: bool = True,
+        word_timestamps: bool = True,
     ) -> TranscriptionResult:
         if not self.is_loaded:
             raise RuntimeError("Model is not loaded. Call load() first.")

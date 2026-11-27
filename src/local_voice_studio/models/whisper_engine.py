@@ -6,7 +6,7 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Callable, Optional, Union
+from typing import Any, Callable, Optional, Union
 
 from local_voice_studio.models.base import (
     MODEL_CATALOG,
@@ -113,26 +113,37 @@ class FasterWhisperEngine(BaseTranscriptionEngine):
 
     def transcribe(
         self,
-        audio_path: Union[str, Path],
+        audio_path: Union[str, Path, Any],
         language: Optional[str] = None,
         task: str = "transcribe",
         progress_callback: Optional[Callable[[float, str], None]] = None,
+        beam_size: int = 5,
+        without_timestamps: bool = False,
+        vad_filter: bool = True,
+        word_timestamps: bool = True,
     ) -> TranscriptionResult:
         if not self.is_loaded or self._model is None:
             raise RuntimeError("Model is not loaded. Call load() first.")
 
         start_time = time.time()
-        path_str = str(Path(audio_path).resolve())
+        import numpy as np
+
+        if isinstance(audio_path, np.ndarray):
+            audio_input = audio_path
+        else:
+            audio_input = str(Path(audio_path).resolve())
 
         lang = language if language and language != "auto" else None
 
         segments_gen, info = self._model.transcribe(
-            path_str,
+            audio_input,
             language=lang,
             task=task,
-            vad_filter=True,
-            vad_parameters=dict(min_silence_duration_ms=500),
-            word_timestamps=True,
+            beam_size=beam_size,
+            without_timestamps=without_timestamps,
+            vad_filter=vad_filter,
+            vad_parameters=dict(min_silence_duration_ms=500) if vad_filter else None,
+            word_timestamps=word_timestamps and not without_timestamps,
         )
 
         segments: list[TranscriptionSegment] = []
@@ -155,21 +166,26 @@ class FasterWhisperEngine(BaseTranscriptionEngine):
             segments.append(segment_obj)
             full_text_parts.append(seg.text.strip())
 
-            if progress_callback and info.duration > 0:
-                progress_pct = min(100.0, (seg.end / info.duration) * 100.0)
-                progress_callback(progress_pct, f"Transcribing {seg.end:.1f}s / {info.duration:.1f}s")
+            info_dur = getattr(info, "duration", 0.0) or 0.0
+            if progress_callback and info_dur > 0:
+                progress_pct = min(100.0, (seg.end / info_dur) * 100.0)
+                progress_callback(progress_pct, f"Transcribing {seg.end:.1f}s / {info_dur:.1f}s")
 
         if progress_callback:
             progress_callback(100.0, "Transcription complete")
 
         elapsed = time.time() - start_time
-        rtf = elapsed / info.duration if info.duration > 0 else 0.0
+        total_duration = getattr(info, "duration", 0.0) or 0.0
+        if total_duration <= 0 and isinstance(audio_path, np.ndarray):
+            total_duration = float(len(audio_path) / 16000.0)
+
+        rtf = elapsed / total_duration if total_duration > 0 else 0.0
 
         return TranscriptionResult(
             text=" ".join(full_text_parts),
             segments=segments,
             language=info.language or (lang or "en"),
-            duration=info.duration,
+            duration=total_duration,
             processing_time=elapsed,
             real_time_factor=rtf,
             model_name=self.current_model_key or "whisper",

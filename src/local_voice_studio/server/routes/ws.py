@@ -89,6 +89,24 @@ class ConnectionManager:
         for ws in dead_connections:
             self.live_connections.discard(ws)
 
+    def broadcast_transcript_event(self, event_data: dict) -> None:
+        """Thread-safe live transcript broadcast to all live subscribers."""
+        payload = json.dumps(event_data)
+
+        if not self.live_connections:
+            return
+
+        dead_connections: Set[WebSocket] = set()
+        for ws in list(self.live_connections):
+            try:
+                if self._loop and self._loop.is_running():
+                    asyncio.run_coroutine_threadsafe(ws.send_text(payload), self._loop)
+            except Exception:
+                dead_connections.add(ws)
+
+        for ws in dead_connections:
+            self.live_connections.discard(ws)
+
 
 manager = ConnectionManager()
 
@@ -96,9 +114,10 @@ manager = ConnectionManager()
 _job_queue = get_job_queue()
 _job_queue.add_listener(manager.broadcast_job_event)
 
-# Hook recording audio levels into WebSocket broadcaster
+# Hook recording audio levels and live transcription into WebSocket broadcaster
 _record_service = get_record_service()
 _record_service.add_level_listener(manager.broadcast_audio_level)
+_record_service.live_transcriber.add_transcript_listener(manager.broadcast_transcript_event)
 
 
 @router.websocket("/jobs")

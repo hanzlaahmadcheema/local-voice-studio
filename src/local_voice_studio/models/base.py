@@ -111,12 +111,16 @@ class BaseTranscriptionEngine(abc.ABC):
     @abc.abstractmethod
     def transcribe(
         self,
-        audio_path: Union[str, Path],
+        audio_path: Union[str, Path, Any],
         language: Optional[str] = None,
         task: str = "transcribe",
         progress_callback: Optional[Callable[[float, str], None]] = None,
+        beam_size: int = 5,
+        without_timestamps: bool = False,
+        vad_filter: bool = True,
+        word_timestamps: bool = True,
     ) -> TranscriptionResult:
-        """Transcribe an audio file and return a standardized TranscriptionResult."""
+        """Transcribe an audio file or in-memory audio array and return a standardized TranscriptionResult."""
         raise NotImplementedError
 
     @abc.abstractmethod
