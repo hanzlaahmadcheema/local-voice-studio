@@ -26,6 +26,11 @@ case "${1:-}" in
         echo "Starting Local Voice Studio GUI..."
         exec "$PYTHON_BIN" -m local_voice_studio.gui.main "$@"
         ;;
+    server|--server|web|--web)
+        shift
+        echo "Starting Local Voice Studio Web & API Server (http://127.0.0.1:8000)..."
+        exec "$PYTHON_BIN" -m local_voice_studio.server.app "$@"
+        ;;
     cli|--cli)
         shift
         exec "$PYTHON_BIN" -m local_voice_studio "$@"
@@ -42,6 +47,7 @@ case "${1:-}" in
         echo "Modes:"
         echo "  (no args)             Launch Qt Desktop GUI"
         echo "  gui                   Launch Qt Desktop GUI"
+        echo "  server                Launch FastAPI HTTP/WebSocket server (127.0.0.1:8000)"
         echo "  cli [COMMAND]...      Run CLI command (record, transcribe, batch, info, models)"
         echo "  test                  Run test suite"
         echo "  help                  Show this help overview"
@@ -50,11 +56,12 @@ case "${1:-}" in
         echo "  ./run.sh info"
         echo "  ./run.sh record -d 5 -o output.wav"
         echo "  ./run.sh transcribe output.wav --model tiny"
+        echo "  ./run.sh server"
         echo ""
         echo "Underlying CLI Help:"
         exec "$PYTHON_BIN" -m local_voice_studio --help
         ;;
-    record|transcribe|batch|info|models)
+    record|transcribe|batch|info|models|config|system|server|history|benchmark)
         exec "$PYTHON_BIN" -m local_voice_studio "$@"
         ;;
     "")

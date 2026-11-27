@@ -1,0 +1,21 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Local Voice Studio
+GenericName=Speech Recognition & Voice Workstation
+Comment=High-performance 100% offline local speech-to-text recording, transcription, and multi-format export workstation
+Exec=xdg-open http://127.0.0.1:8000
+Icon=audio-input-microphone
+Terminal=false
+Categories=AudioVideo;Audio;Recorder;Utility;
+Keywords=audio;transcribe;whisper;voice;speech;speech-to-text;offline;urdu;
+StartupNotify=true
+Actions=DesktopGUI;ServerStart;
+
+[Desktop Action DesktopGUI]
+Name=Open Desktop GUI
+Exec=local-voice-studio-gui
+
+[Desktop Action ServerStart]
+Name=Start Background Server
+Exec=local-voice server start

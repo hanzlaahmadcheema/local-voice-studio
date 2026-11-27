@@ -718,7 +718,7 @@ class MainWindow(QMainWindow):
 
     def _show_about_dialog(self):
         text = (
-            "<h3>Local Voice Studio v0.1.0</h3>"
+            "<h3>Local Voice Studio v0.2.0</h3>"
             "<p>100% Local-First Voice Recording & Speech Recognition Workstation.</p>"
             "<p><b>Zero Cloud Dependencies. Complete Privacy.</b></p>"
             "<hr/>"

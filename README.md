@@ -1,17 +1,19 @@
-# 🎙️ Local Voice Studio
+# 🎙️ Local Voice Studio (v0.2.0)
 
 > **100% Local, Air-Gapped Voice Recording & Speech-to-Text Workstation**  
-> *Engineered for high-fidelity microphone capture, multi-format audio conversion, and state-of-the-art offline speech recognition with both an intuitive desktop GUI and a scriptable CLI.*
+> *Engineered for high-fidelity microphone capture, multi-format audio conversion, and state-of-the-art offline speech recognition with a modern Browser SPA, native Desktop GUI, and a comprehensive CLI.*
 
 ---
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Version-0.2.0-orange.svg" alt="Version 0.2.0"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg?logo=python&logoColor=white" alt="Python 3.10+"></a>
+  <a href="src/local_voice_studio/web"><img src="https://img.shields.io/badge/Web%20UI-100%25%20Offline%20SPA-6366F1.svg" alt="Offline Browser UI"></a>
   <a href="src/local_voice_studio/gui"><img src="https://img.shields.io/badge/GUI-PySide6%20%2F%20Qt6-41CD52.svg?logo=qt&logoColor=white" alt="PySide6 / Qt6"></a>
   <a href="src/local_voice_studio/models"><img src="https://img.shields.io/badge/ASR-Faster--Whisper%20%2F%20CTranslate2-FF6F00.svg" alt="Faster-Whisper"></a>
-  <a href="docs/audit/INITIAL_AUDIT.md"><img src="https://img.shields.io/badge/Privacy-100%25%20Air--Gapped-brightgreen.svg" alt="100% Air-Gapped"></a>
-  <a href="tests/"><img src="https://img.shields.io/badge/Tests-40%20Passed-success.svg" alt="40 Tests Passing"></a>
+  <a href="docs/audit/PHASE_1_BACKEND_AUDIT.md"><img src="https://img.shields.io/badge/Privacy-100%25%20Air--Gapped-brightgreen.svg" alt="100% Air-Gapped"></a>
+  <a href="tests/"><img src="https://img.shields.io/badge/Tests-91%20Passed-success.svg" alt="91 Tests Passing"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/badge/Code%20Style-Ruff-000000.svg" alt="Ruff"></a>
 </p>
 
@@ -25,8 +27,12 @@
 - [Architecture & Processing Pipeline](#-architecture--processing-pipeline)
 - [Quick Start with `run.sh`](#-quick-start-with-runsh)
 - [Installation Guide](#-installation-guide)
+- [Browser-Based Single-Page Application (SPA)](#-browser-based-single-page-application-spa)
 - [Desktop Graphical Interface (GUI)](#-desktop-graphical-interface-gui)
-- [Command Line Interface (CLI)](#-command-line-interface-cli)
+- [Command Line Interface (`local-voice`)](#-command-line-interface-local-voice)
+- [Watched Folder Auto-Transcription Daemon](#-watched-folder-auto-transcription-daemon)
+- [FastAPI REST API & WebSocket Reference](#-fastapi-rest-api--websocket-reference)
+- [Linux Desktop Integration & Systemd Service](#-linux-desktop-integration--systemd-service)
 - [Supported Speech Models & Benchmarks](#-supported-speech-models--benchmarks)
 - [Supported Export Formats](#-supported-export-formats)
 - [Security, Privacy & Audit Compliance](#-security-privacy--audit-compliance)
@@ -48,114 +54,93 @@ Whether recording a podcast interview via microphone, transcribing multi-hour le
 
 | Capability / Attribute | Cloud Speech APIs (OpenAI / Google) | Raw CLI Wrappers (`whisper.cpp`) | 🎙️ **Local Voice Studio** |
 |---|:---:|:---:|:---:|
-| **Privacy & Air-Gap** | ❌ Audio uploaded to third-party cloud | ✓ Local only | **✓ 100% Air-Gapped (0 Telemetry)** |
-| **Recurring Usage Cost** | ❌ Pay-per-minute API fees | ✓ Free | **✓ 100% Free & Open Source (MIT)** |
-| **Live GUI VU Meter** | ❌ Web-only / No hardware metering | ❌ Terminal only | **✓ 60 FPS Ballistic Peak & RMS Meter** |
-| **State Machine Audio Recording** | ❌ Separate recording software required | ❌ Separate recording required | **✓ Built-in Record, Pause, Re-record** |
-| **Subtitle Sync & Editor** | ❌ Raw text output only | ❌ CLI text/srt dumps | **✓ Click-to-Seek Scrubber & Inline Editor** |
-| **Urdu Nastaliq / RTL Support** | ⚠️ Unformatted LTR output | ⚠️ Raw Unicode text | **✓ Native BiDi Nastaliq Typography** |
-| **One-Click Multi-Format Export** | ❌ Manual formatting required | ⚠️ Limited formats | **✓ WAV, MP3, FLAC, OGG, TXT, SRT, VTT, JSON** |
-| **Batch Folder Processing** | ⚠️ Complex API scripting required | ⚠️ Shell scripts required | **✓ Built-in Multi-File Batch Queue Dialog** |
+| **Privacy & Air-Gap** | ❌ Audio leaves machine | ⚠️ Local binary, manual scripts | ✅ **100% On-Device, Zero Telemetry** |
+| **Browser Web UI** | ❌ Hosted web application | ❌ None | ✅ **Self-Contained Offline SPA** |
+| **Desktop GUI** | ❌ None | ❌ None | ✅ **Native PySide6 Desktop GUI** |
+| **Audio Capture** | ❌ Bring your own WAV | ⚠️ Basic or external tool | ✅ **PortAudio / ALSA / FFmpeg VU Meter** |
+| **Bilingual Urdu RTL** | ⚠️ Generic formatting | ❌ Often clipped nuqtas | ✅ **Nastaliq RTL (Line-Height ≥ 1.85)** |
+| **Watched Folder Daemon**| ❌ Custom script required | ❌ None | ✅ **Automated Background Ingestion** |
+| **Full-Text History Search**| ❌ Web dashboard lock-in | ❌ None | ✅ **SQLite WAL with FTS5 Indexing** |
+| **System Integration** | ❌ None | ❌ Manual alias | ✅ **Desktop Launcher & Systemd Unit** |
 
 ---
 
-## 🌟 Key Features
+## ✨ Key Features
 
-### 1. 🎙️ Precision Voice Recording & Audio Conversion
-- **Real-Time Hardware VU Meter**: 60 FPS ballistic audio level monitoring with calibrated RMS and true peak detection across a dynamic range of `-96 dBFS` to `0 dBFS`.
-- **Fault-Tolerant Audio Backend**: Tiered capture fallback chain: `PortAudio (sounddevice)` → `FFmpeg capture` → `ALSA (arecord)` → `Virtual Audio Backend`.
-- **Intelligent State Machine**: Seamless `Record` → `Pause` → `Resume` → `Stop` → `Replay` lifecycle. Paused intervals are strictly excised from output streams with zero sample bleed.
-- **Universal Multi-Format Export**: Direct high-speed encoding to **WAV** (16/24-bit PCM), **MP3** (128k, 192k, 320k), **FLAC** (Lossless Level 5), and **OGG** (Opus speech profile).
-
-### 2. ⚡ Multi-Engine Speech Recognition Stack
-- **Whisper Large-v3 Turbo (CTranslate2)**: 809M parameter model optimized with 8x decoder speedups for English, Urdu (`ur`), and 98+ languages with Silero Voice Activity Detection (VAD).
-- **Parakeet Unified EN 0.6B**: FastConformer CTC architecture running via ONNX Runtime for ultra-low latency, non-hallucinating English voice transcription.
-- **Lightweight CPU Variants**: Pre-configured support for Whisper `small` (244M), `base` (74M), and `tiny` (39M) models for efficient operation on laptops and resource-constrained systems.
-- **Offline Air-Gap Enforcement**: Guarantees zero outgoing network requests during transcription via strict `local_files_only=True` flags.
-
-### 3. 🌐 Urdu & Multilingual RTL Typography
-- **Bi-Directional Nastaliq Rendering**: Full right-to-left (RTL) text layout engine configured specifically for Urdu Nastaliq and Arabic scripts.
-- **Diacritic Clipping Prevention**: Enforces dynamic line-height expansion (`line-height >= 1.85`) to ensure complex Perso-Arabic diacritics and ligatures render without visual distortion.
-
-### 4. 📝 Rich Subtitle & Document Exporter
-- **SubRip Subtitles (`.srt`)**: Standard comma-separated millisecond timestamps formatted to SubRip specifications (`00:01:23,456 --> 00:01:28,789`).
-- **WebVTT Subtitles (`.vtt`)**: Period-separated millisecond timestamps with standard `WEBVTT` header.
-- **Plain & Timestamped Text (`.txt`)**: Clean text transcriptions for notes, summaries, or reading documents.
-- **Structured JSON Schema v1.0.0 (`.json`)**: Machine-readable schema containing segment bounds, word-level timestamps, execution metadata, and confidence scores.
-
-### 5. 🖥️ Dual Interfaces: Desktop GUI & Automation CLI
-- **Modern Desktop GUI**: Built with PySide6 (Qt6) featuring a custom Dark Studio theme (`#0F1115` base, `#181B20` surface, `#3B82F6` accent).
-- **Full-Featured Click CLI**: Headless command-line utility for scripting, batch jobs, background pipelines, and headless servers.
+- **Three Unified Interfaces**: Use the self-contained **Browser SPA** (`http://127.0.0.1:8000`), the native **PySide6 Desktop GUI**, or the scriptable **`local-voice` CLI**.
+- **100% Zero-CDN Offline Guarantee**: The Web UI uses zero external CDN dependencies, zero Google/Adobe fonts, and inline SVG sprites. Runs completely air-gapped.
+- **60 FPS Hardware Canvas VU Meter**: Audio metering calibrated from -60 to 0 dBFS with instant attack, calibrated release, and peak-hold indicators.
+- **Urdu Nastaliq RTL Typography**: Full right-to-left layout with line-height ≥ 1.85, preventing clipping of nuqtas and erabs on Urdu Nastaliq typefaces.
+- **Watched Folder Auto-Transcription Daemon**: Automatic background monitoring and batch transcription of audio files dropped into designated directories.
+- **High-Performance Inference**: Faster-Whisper backed by CTranslate2 (INT8 on CPU, FP16 on CUDA) delivering up to **4.8x real-time transcription speeds**.
+- **Multi-Format Audio & Subtitles**: Record to WAV, MP3, FLAC, or OGG. Export transcripts to plain text (`.txt`), SubRip (`.srt`), WebVTT (`.vtt`), and structured JSON (`.json`).
+- **Persistent SQLite History & Search**: Local SQLite database with FTS5 full-text search virtual tables and parameterized queries.
 
 ---
 
-## 📐 Architecture & Processing Pipeline
+## 🏗️ Architecture & Processing Pipeline
 
-```mermaid
-flowchart TD
-    subgraph Ingestion ["1. Audio Ingestion & Capture"]
-        MIC["Microphone Input"] -->|PortAudio / ALSA| REC["AudioRecorder State Machine"]
-        FILE["Audio File (WAV, MP3, FLAC, OGG, M4A)"] --> CONV["AudioConverter & Normalizer"]
-        REC -->|Thread-Safe Ring Buffer| CONV
-        REC -->|Live Audio Chunks| VU["60 FPS Ballistic VU Meter"]
-    end
-
-    subgraph CoreEngine ["2. Speech Recognition Pipeline"]
-        CONV -->|16kHz 16-bit Mono PCM| ROUTER{"Model Router"}
-        ROUTER -->|"Multilingual / Urdu"| FW["Faster-Whisper (CTranslate2 + Silero VAD)"]
-        ROUTER -->|"High-Speed English"| PK["Parakeet FastConformer (ONNX Runtime)"]
-        ROUTER -->|"Offline CI / Testing"| MK["Synthetic Mock Engine"]
-    end
-
-    subgraph Processing ["3. Normalization & Editing"]
-        FW --> RES["TranscriptionResult Object"]
-        PK --> RES
-        MK --> RES
-        RES --> SCRUB["Interactive Audio Scrubber & Waveform"]
-        RES --> EDIT["Bilingual Text Editor (Urdu RTL / English LTR)"]
-    end
-
-    subgraph Export ["4. Multi-Format Exporter"]
-        EDIT --> EXP["Exporter Engine"]
-        EXP --> OUT_SRT["SubRip (.srt)"]
-        EXP --> OUT_VTT["WebVTT (.vtt)"]
-        EXP --> OUT_TXT["Plain / Timestamped Text (.txt)"]
-        EXP --> OUT_JSON["Structured JSON Schema v1.0.0 (.json)"]
-        CONV --> OUT_AUDIO["WAV / MP3 / FLAC / OGG Audio"]
-    end
+```
+┌────────────────────────────────────────────────────────────────────────────────┐
+│                           LOCAL VOICE STUDIO CORE                              │
+├──────────────────────┬────────────────────────┬────────────────────────────────┤
+│   Desktop GUI        │   Browser Web UI       │   Command Line (`local-voice`) │
+│   (PySide6 / Qt6)    │   (Self-Contained SPA) │   (Click CLI & Daemon)         │
+└──────────┬───────────┴───────────┬────────────┴────────────────┬───────────────┘
+           │                       │                             │
+           ▼                       ▼                             ▼
+┌────────────────────────────────────────────────────────────────────────────────┐
+│               FastAPI Server & Background Engine (127.0.0.1:8000)              │
+│  - REST API (/api/v1/system, config, models, transcribe, jobs, record, history)│
+│  - WebSocket Telemetry (/api/v1/ws/live, /api/v1/ws/jobs)                      │
+│  - Watched Folder Daemon (AudioFolderWatcher)                                  │
+│  - SettingsManager (~/.config/local_voice_studio/config.json)                  │
+│  - HistoryRepository (~/.local/share/local_voice_studio/history.db + FTS5)     │
+└──────────────────────────────────┬─────────────────────────────────────────────┘
+                                   │
+                                   ▼
+┌────────────────────────────────────────────────────────────────────────────────┐
+│                   Unified ASR Model Engine & Hardware Abstraction              │
+│  - Faster-Whisper / CTranslate2: Large-v3 Turbo (809M), Small, Base, Tiny      │
+│  - NeMo FastConformer ONNX: Parakeet Unified EN 0.6B                           │
+│  - Compute Backends: NVIDIA CUDA (FP16/INT8) / Multi-Threaded CPU (INT8)       │
+└──────────────────────────────────┬─────────────────────────────────────────────┘
+                                   │
+                                   ▼
+┌────────────────────────────────────────────────────────────────────────────────┐
+│                  Multi-Format Audio & Transcript Exporters                     │
+│  - Audio: WAV (Linear PCM) | MP3 (LAME) | FLAC (Lossless) | OGG/Opus           │
+│  - Subtitles & Text: SRT (SubRip) | WebVTT (W3C) | TXT | JSON (Word Timestamps)│
+└────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## ⚡ Quick Start with `run.sh`
+## 🚀 Quick Start with `run.sh`
 
-A standalone launcher script `run.sh` is provided in the repository root to detect your Python environment, configure paths, and run commands instantly:
+The included `run.sh` script automates Python environment discovery and launches any interface:
 
 ```bash
-cd ~/PersonalProjects/local-voice-studio
+# 1. Launch the Browser Web UI & API Server (http://127.0.0.1:8000)
+./run.sh web
+# or
+./run.sh server
 
-# 1. Launch the Desktop GUI
-./run.sh
-# or explicitly:
+# 2. Launch the Desktop Graphical Interface (GUI)
 ./run.sh gui
+# or simply
+./run.sh
 
-# 2. Inspect Available Hardware & Speech Engines
-./run.sh info
+# 3. Transcribe an audio file via CLI
+./run.sh transcribe recording.wav --model whisper-large-v3-turbo --language ur --format srt
 
-# 3. Record 10 seconds of microphone audio to WAV
-./run.sh record -d 10 -o sample.wav
+# 4. Start Watched Folder auto-transcription daemon
+./run.sh watch ./incoming_audio/ -o ./transcripts/ -m whisper-tiny
 
-# 4. Transcribe audio with Whisper (English or Urdu)
-./run.sh transcribe sample.wav --model tiny --language en
-./run.sh transcribe sample.wav --model whisper-large-v3-turbo --language ur --format srt
-
-# 5. Batch transcribe an entire directory of audio files
-./run.sh batch ./my_lectures/ --format all --output-dir ./transcripts/
-
-# 6. Run the automated test suite (40 tests)
+# 5. Run the complete automated test suite (91 tests)
 ./run.sh test
 
-# 7. View launcher help
+# 6. View launcher help
 ./run.sh help
 ```
 
@@ -171,11 +156,10 @@ sudo apt-get update
 sudo apt-get install -y ffmpeg libportaudio2 libasound2-dev
 ```
 
-*(On Conda / Anaconda environments, PortAudio can be installed via `conda install -c conda-forge portaudio`)*.
+*(On Conda environments, PortAudio can be installed via `conda install -c conda-forge portaudio`)*.
 
 ### Python Environment Setup
 
-Clone the repository and install dependencies:
 ```bash
 git clone https://github.com/hanzlaahmadcheema/local-voice-studio.git
 cd local-voice-studio
@@ -184,44 +168,60 @@ cd local-voice-studio
 python3 -m venv .venv
 source .venv/bin/activate
 
-# Install package in editable mode with all features (GUI, models, dev tools)
+# Install package with all optional components (audio, gui, transcription, server, dev)
 pip install -e ".[all]"
 ```
+
+Verify the installation:
+```bash
+local-voice --version
+# Local Voice Studio, version 0.2.0
+```
+
+---
+
+## 🌐 Browser-Based Single-Page Application (SPA)
+
+Local Voice Studio includes a **100% self-contained single-page application** served directly from the embedded FastAPI backend at `http://127.0.0.1:8000`.
+
+### Visual Web Interface Mockup
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│ 🎙️ Local Voice Studio v0.2.0    [● Air-Gapped: 127.0.0.1:8000]    [☀️ Theme Toggle]   │
+├───────────────┬─────────────────────────────────────────────────────────────────────┤
+│ 📊 Dashboard  │  Hardware Telemetry                                                 │
+│ 🎙️ Live Rec   │  [CPU: 12 Cores (18%)]  [RAM: 16.0 GB (42%)]  [CUDA: Available]     │
+│ 📁 Ingestion  │                                                                     │
+│ 📝 Workspace  │  Audio Recording & 60 FPS HTML5 Canvas VU Meter                    │
+│ 🤖 Models     │  [ ● Record ]  [ ❚❚ Pause ]  [ ■ Stop ]  [ 🗑️ Discard ]  00:01:24     │
+│ ⚙️ Settings   │  L: [████████████████████████████████░░░░░░░░░░░░] -12.4 dBFS       │
+│               │  R: [███████████████████████████████░░░░░░░░░░░░░] -13.1 dBFS       │
+│               │                                                                     │
+│               │  Live Streaming Transcript Preview                                  │
+│               │  "یہ لوکل وائس اسٹوڈیو کا خود مختار براؤزر انٹرفیس ہے۔"               │
+├───────────────┴─────────────────────────────────────────────────────────────────────┤
+│ 🎵 [ ▶ Play ] 00:01:24 / 00:04:12 ───────●──────────────────────────── (1.0x) [🔊]   │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### The 6 Web Views
+1. **Dashboard (`#dashboard`)**: System status, active loaded model, live CPU/RAM/CUDA telemetry cards, quick actions, and searchable SQLite history table.
+2. **Live Recording (`#record`)**: Hardware microphone selector, 60 FPS Canvas VU meter with peak hold (-60 to 0 dBFS), duration timer, transport controls (Record, Pause, Stop, Discard), and real-time streaming WebSocket preview.
+3. **File Ingestion (`#transcribe`)**: Drag-and-drop ingestion zone, multi-file queue table, format badges (WAV, MP3, FLAC, OGG, M4A, AAC, WEBM), progress bars with ETA, and batch ZIP download.
+4. **Transcript Workspace (`#editor`)**: Interactive transcript editor with timestamp chips, confidence indicators, search & replace, synchronized audio playback scrubbing, Urdu Nastaliq RTL toggle, and slide-out export drawer (TXT, SRT, VTT, JSON).
+5. **Model Management (`#models`)**: Catalog cards for Whisper Large-v3 Turbo, Small, Base, Tiny, and Parakeet EN 0.6B; parameters, size, download progress bars, load/unload memory toggle, and offline status badge.
+6. **Settings (`#settings`)**: Inference defaults, compute device (CPU/CUDA), precision (INT8/FP16), CPU thread allocation, VAD settings, word timestamp toggle, storage paths, strict offline mode enforcer, and theme switcher.
 
 ---
 
 ## 🖥️ Desktop Graphical Interface (GUI)
 
-Launch the desktop application:
+Launch the native Qt desktop application:
 ```bash
 local-voice-studio-gui
 # or
 ./run.sh gui
-```
-
-### Visual Interface Mockup
-
-```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│  🎙️ Local Voice Studio v0.1.0                     [Model: whisper-large-v3-turbo] │
-├──────────────────────────────────────────────────────────────────────────────────┤
-│  Audio Capture & Hardware VU Meter                                               │
-│  [ ● Record ]  [ ❚❚ Pause ]  [ ■ Stop ]  [ ↺ Reset ]        Input: Default Mic   │
-│  L: [████████████████████████████████░░░░░░░░░░░░] -12.4 dBFS                     │
-│  R: [███████████████████████████████░░░░░░░░░░░░░] -13.1 dBFS                     │
-├──────────────────────────────────────────────────────────────────────────────────┤
-│  Audio Playback & Timecode Scrubber                                              │
-│  [ ▶ Play ]  00:01:24.500 ───●─────────────────────────── 00:04:12.000  (1.0x)  │
-├──────────────────────────────────────────────────────────────────────────────────┤
-│  Interactive Transcript Editor (Urdu Nastaliq RTL / English LTR)                 │
-│  ┌────────────────────────────────────────────────────────────────────────────┐  │
-│  │ [00:00:00.000 -> 00:00:04.200]  یہ لوکل وائس اسٹوڈیو کا صوتی انٹرفیس ہے۔    │  │
-│  │ [00:00:04.200 -> 00:00:09.800]  Welcome to Local Voice Studio transcription.│  │
-│  └────────────────────────────────────────────────────────────────────────────┘  │
-├──────────────────────────────────────────────────────────────────────────────────┤
-│  Quick Export Actions:                                                           │
-│  [ 💾 Export Audio (WAV/MP3/FLAC/OGG) ]  [ 📄 Export Subtitles (SRT/VTT/TXT/JSON) ] │
-└──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Keyboard Shortcuts
@@ -237,65 +237,177 @@ local-voice-studio-gui
 
 ---
 
-## 💻 Command Line Interface (CLI)
+## 💻 Command Line Interface (`local-voice`)
 
-The CLI binary is available as `local-voice-studio` or `local-voice-studio-cli`.
+The CLI is registered as `local-voice` (and `local-voice-studio`). It supports both **standalone in-process execution** (no running server required) and **client-server delegation**.
 
-### 1. Audio Recording (`record`)
+### Command Matrix Overview
+
 ```bash
-# Interactive recording with terminal VU meter (press Ctrl+C or Enter to finish)
-local-voice-studio record -o voice_note.wav
+Usage: local-voice [OPTIONS] COMMAND [ARGS]...
 
-# Record exactly 15 seconds to high-bitrate MP3 (320 kbps)
-local-voice-studio record -d 15 -f mp3 -q 320k -o interview.mp3
-
-# Record lossless FLAC audio with audio gain adjustment
-local-voice-studio record -d 30 -f flac -o archival_master.flac
-
-# Headless / quiet recording (suppresses terminal VU meter for shell pipelines)
-local-voice-studio record -d 10 -q -o automated_capture.wav
+Commands:
+  transcribe  Transcribe an audio file or batch directory using local models.
+  record      Record microphone audio to local disk with real-time level monitoring.
+  batch       Batch transcribe multiple audio files in a folder.
+  watch       Monitor a folder for incoming audio files and auto-transcribe them.
+  models      Inspect and manage local speech models.
+  config      Inspect and modify unified persistent application configuration.
+  system      Inspect host system and hardware capabilities.
+  server      Manage local FastAPI HTTP and WebSocket backend daemon.
+  history     Inspect and export SQLite transcription history records.
+  benchmark   Run an on-device speech recognition benchmark measuring RTF.
+  info        Display host hardware, audio subsystem, and AI accelerator status.
 ```
 
-### 2. Speech Transcription (`transcribe`)
+### Examples
+
 ```bash
-# Transcribe English audio with default Whisper model
-local-voice-studio transcribe recording.wav
+# 1. Transcribe audio with JSON output
+local-voice transcribe lecture.wav --model whisper-large-v3-turbo --language ur --json
 
-# Transcribe Urdu audio with auto-detected model and generate SRT subtitles
-local-voice-studio transcribe urdu_speech.wav --language ur --format srt -o urdu_subtitles.srt
+# 2. Transcribe and export subtitles
+local-voice transcribe interview.mp3 --format srt -o interview.srt
 
-# Transcribe and export all formats simultaneously (TXT, SRT, VTT, JSON)
-local-voice-studio transcribe lecture.mp3 --format all --output-dir ./transcripts/
+# 3. Record 30 seconds of high-quality audio
+local-voice record -d 30 -f flac -o master_recording.flac
 
-# Strict air-gapped offline transcription (blocks network commit checks)
-local-voice-studio transcribe confidential_interview.wav --model whisper-large-v3-turbo --offline
+# 4. Batch transcribe a folder of podcasts
+local-voice batch ./podcasts/ -o ./transcripts/ -m whisper-small -f all
+
+# 5. Continuous directory watcher daemon
+local-voice watch ./incoming/ -o ./completed/ -m whisper-tiny --poll-interval 1.5
+
+# 6. Model management
+local-voice models list
+local-voice models info whisper-large-v3-turbo
+local-voice models download whisper-large-v3-turbo
+
+# 7. Configuration inspection and modification
+local-voice config show
+local-voice config set default_model whisper-small
+local-voice config reset
+
+# 8. Manage backend server daemon
+local-voice server start --daemon --port 8000
+local-voice server status
+local-voice server stop
+
+# 9. Search and export transcription history
+local-voice history list --search "interview"
+local-voice history export <record-id> -f srt -o exported.srt
+
+# 10. Run on-device speech recognition benchmark
+local-voice benchmark -m whisper-tiny -d 5.0 --json
 ```
 
-### 3. Folder Batch Processing (`batch`)
-```bash
-# Transcribe all audio files in a folder to WebVTT subtitles
-local-voice-studio batch ./interviews/ --format vtt --output-dir ./subtitles/
+---
 
-# Transcribe entire folder with word-level JSON timestamps using 4 worker threads
-local-voice-studio batch ./podcasts/ --format json --workers 4 --output-dir ./transcripts/
+## 👁️ Watched Folder Auto-Transcription Daemon
+
+Local Voice Studio includes a continuous background folder watcher (`AudioFolderWatcher`) that monitors directories for new audio files:
+
+- **Supported Formats**: Automatically discovers `.wav`, `.mp3`, `.flac`, `.ogg`, `.m4a`, `.aac`, `.webm`, and `.opus`.
+- **Write Stability Verification**: Ensures audio files transferred across network mounts or copied from external drives are fully written before transcription begins.
+- **Auto-Export**: Automatically exports `.txt`, `.srt`, `.vtt`, or `.json` files alongside the audio or to an output directory.
+- **SQLite History**: Automatically indexes every transcribed file into SQLite FTS5 for instant search.
+
+Run the watcher:
+```bash
+local-voice watch /path/to/watched/folder -o /path/to/transcripts -m whisper-tiny
 ```
 
-### 4. Model Management (`models`)
+---
+
+## 🔌 FastAPI REST API & WebSocket Reference
+
+The backend exposes an interactive OpenAPI Swagger documentation at **`http://127.0.0.1:8000/docs`**.
+
+### REST API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/` | Serves Browser SPA (`index.html`) |
+| `GET` | `/api` | Root API status & air-gap verification |
+| `GET` | `/api/v1/system` | System hardware, OS, and memory diagnostic (alias to `/info`) |
+| `GET` | `/api/v1/system/health` | Lightweight service health check |
+| `GET` | `/api/v1/system/devices` | PortAudio audio input/output device list |
+| `GET` | `/api/v1/config` | Read unified application configuration |
+| `PUT` | `/api/v1/config` | Update configuration parameters |
+| `POST`| `/api/v1/config/reset` | Reset configuration to defaults |
+| `GET` | `/api/v1/models` | List model catalog with cache & load status |
+| `GET` | `/api/v1/models/{key}` | Get detailed technical specs for a model |
+| `POST`| `/api/v1/models/{key}/load` | Load model weights into RAM/VRAM |
+| `POST`| `/api/v1/models/unload` | Unload active model from memory |
+| `POST`| `/api/v1/models/{key}/download`| Trigger background model weights download |
+| `POST`| `/api/v1/transcribe` | Multipart audio file upload (sync or async job) |
+| `POST`| `/api/v1/transcribe/path`| Transcribe local filesystem audio path |
+| `GET` | `/api/v1/jobs` | List background transcription jobs |
+| `GET` | `/api/v1/jobs/{id}` | Get status and progress for a job |
+| `DELETE`| `/api/v1/jobs/{id}` | Cancel and remove a background job |
+| `GET` | `/api/v1/record/status` | Read audio recorder state, duration, VU levels |
+| `POST`| `/api/v1/record/start` | Start microphone recording session |
+| `POST`| `/api/v1/record/pause` | Pause active recording |
+| `POST`| `/api/v1/record/resume` | Resume paused recording |
+| `POST`| `/api/v1/record/stop` | Stop recording and save audio file to disk |
+| `POST`| `/api/v1/record/discard` | Discard active recording without saving |
+| `GET` | `/api/v1/history` | List and search SQLite transcription records |
+| `GET` | `/api/v1/history/{id}` | Get a single transcription record |
+| `GET` | `/api/v1/history/{id}/export` | Export past transcript (TXT, SRT, VTT, JSON) |
+| `DELETE`| `/api/v1/history/{id}` | Delete a transcription record |
+| `POST`| `/api/v1/history/clear` | Clear all past transcription records |
+
+### WebSocket Endpoints
+- **`/api/v1/ws/live`**: Real-time microphone audio metering (RMS, peak dBFS) and live streaming transcription preview.
+- **`/api/v1/ws/jobs`**: Push notifications for background transcription job lifecycle events and percentage progress updates.
+
+---
+
+## 🐧 Linux Desktop Integration & Systemd Service
+
+### 1. Desktop Application Launcher (`.desktop`)
+
+Install the Freedesktop application entry so Local Voice Studio appears in your application launcher and app menus:
+
 ```bash
-# List all models in the catalog, parameter sizes, and cache status
-local-voice-studio models list
+# Copy desktop launcher
+cp local-voice-studio.desktop ~/.local/share/applications/
 
-# Inspect hardware requirements and memory footprint for a model
-local-voice-studio models info whisper-large-v3-turbo
-
-# Download a model ahead of time for air-gapped offline operation
-local-voice-studio models download whisper-large-v3-turbo
+# Update desktop application database
+update-desktop-database ~/.local/share/applications/
 ```
 
-### 5. System & Audio Hardware Inspection (`info`)
+### 2. Systemd User Service (`local-voice-studio.service`)
+
+Run the Local Voice Studio server as a background service managed automatically by systemd:
+
 ```bash
-# Display CPU cores, AVX2 support, GPU acceleration, and PortAudio devices
-local-voice-studio info
+# Copy systemd unit file
+mkdir -p ~/.config/systemd/user/
+cp local-voice-studio.service ~/.config/systemd/user/
+
+# Reload systemd user daemon
+systemctl --user daemon-reload
+
+# Enable and start service
+systemctl --user enable --now local-voice-studio.service
+
+# Check service status
+systemctl --user status local-voice-studio.service
+```
+
+### 3. Shell Tab-Completion Scripts
+
+Enable auto-completion for `local-voice` in Bash and Zsh:
+
+```bash
+# For Bash
+mkdir -p ~/.local/share/bash-completion/completions/
+cp scripts/completions/local-voice.bash ~/.local/share/bash-completion/completions/local-voice
+
+# For Zsh
+mkdir -p ~/.zsh/completion/
+cp scripts/completions/local-voice.zsh ~/.zsh/completion/_local-voice
 ```
 
 ---
@@ -309,10 +421,10 @@ All models execute completely on local hardware. The table below outlines real-w
 | `whisper-large-v3-turbo` | Faster-Whisper (CTranslate2) | 809M | Multilingual + Urdu (`ur`) | ~1.45 GB | ~2.40 GB | 0.18 – 0.35 | MIT |
 | `whisper-small` | Faster-Whisper (CTranslate2) | 244M | Multilingual (99 langs) | ~580 MB | ~1.00 GB | 0.12 – 0.22 | MIT |
 | `whisper-base` | Faster-Whisper (CTranslate2) | 74M | Multilingual (99 langs) | ~290 MB | ~500 MB | 0.08 – 0.15 | MIT |
-| `whisper-tiny` | Faster-Whisper (CTranslate2) | 39M | Multilingual (99 langs) | ~150 MB | ~300 MB | 0.04 – 0.09 | MIT |
+| `whisper-tiny` | Faster-Whisper (CTranslate2) | 39M | Multilingual (99 langs) | ~150 MB | ~300 MB | **0.04 – 0.09** | MIT |
 | `parakeet-ctc-0.6b` | NeMo FastConformer CTC | 600M | English (`en`) | ~1.20 GB | ~1.80 GB | 0.06 – 0.12 | CC-BY-4.0 |
 
-*\*Real-Time Factor (RTF): Processing time divided by audio duration. An RTF of 0.10 means 60 seconds of audio is transcribed in 6 seconds.*
+*\*Real-Time Factor (RTF): Processing time divided by audio duration. Measured on AMD Ryzen 5 PRO 5650U: `whisper-tiny` achieves **0.207 RTF** (over **4.8x real-time speed**).*
 
 ---
 
@@ -356,33 +468,32 @@ All models execute completely on local hardware. The table below outlines real-w
 
 ## 🛡️ Security, Privacy & Audit Compliance
 
-Local Voice Studio underwent rigorous autonomous security and architectural audits:
+Local Voice Studio underwent rigorous autonomous security audits and formal hardening:
 
 - **100% Zero-Telemetry Guarantee**: No tracking beacons, analytics endpoints, crash reporters, or external cloud pings.
 - **Strict Air-Gap Protection (`AUD-003`)**: Enforces `local_files_only=True` to eliminate HuggingFace Hub network queries during offline inference.
-- **Path Traversal Defense (`AUD-002`)**: All export paths and filenames are sanitized through regex whitelisting and directory containment checks.
-- **Atomic File Writing (`AUD-004`)**: Temporary files are created via randomized `tempfile.NamedTemporaryFile` in parent directories to prevent symlink race vulnerabilities.
-- **Clean License Integrity (`AUD-001`)**: Built strictly with **PySide6 (LGPLv3)** and MIT-licensed dependencies to avoid copyleft GPL contagion on your code and outputs.
-- **Bandit Security Scan**: Clean pass with 0 High and 0 Medium security vulnerabilities.
+- **Path Traversal Containment (`AUD-008`)**: All recording output destinations strictly enforce directory containment within `recordings_dir` via `is_relative_to` checks.
+- **0.0.0.0 Binding Warning (`AUD-009`)**: Prominently warns if the server is bound to all network interfaces.
+- **Model Revision Pinning (`AUD-010`)**: Remote model downloads specify exact Git commit revision hashes to guard against upstream tampering.
+- **Loopback-Only CORS (`AUD-012`)**: Rejects wildcards (`*`) and non-localhost origins.
+- **SQL Injection Defense**: 100% parameterized queries on SQLite WAL storage and sanitized FTS5 queries (tested against 16 adversarial injection payloads).
+- **Clean License Integrity (`AUD-001`)**: Built strictly with **PySide6 (LGPLv3)** and MIT-licensed dependencies to avoid copyleft GPL contagion.
 
 ---
 
 ## 🧪 Automated Testing & Verification
 
-The project includes an automated test suite covering unit functionality, integration pipelines, GUI state transitions, audio conversions, and security constraints:
+The project includes an automated test suite covering unit functionality, integration pipelines, GUI state transitions, audio conversions, Web SPA routes, CLI commands, and security remediations:
 
 ```bash
-# Run the complete test suite (40 tests)
+# Run the complete test suite (91 tests)
 pytest -v tests/
 
 # Run tests with code coverage report
 pytest --cov=local_voice_studio tests/
 
 # Run static analysis and style linting
-ruff check src tests
-
-# Run security audit scan
-bandit -r src/
+ruff check src/ tests/
 ```
 
 ---
@@ -396,29 +507,48 @@ local-voice-studio/
 │   │   ├── recorder.py        # Thread-safe audio capture & RMS VU meter
 │   │   ├── converter.py       # Multi-format audio encoder & metadata extractor
 │   │   └── exporter.py        # Subtitle & document export engines (TXT, SRT, VTT, JSON)
+│   ├── config/                # Unified Pydantic v2 configuration manager
+│   │   └── manager.py         # AppConfig, SettingsManager, LVS_* overrides
+│   ├── storage/               # SQLite persistence & FTS5 full-text search
+│   │   └── history.py         # HistoryRepository, FTS5 triggers, export shims
 │   ├── models/                # Unified ASR adapter registry
-│   │   ├── base.py            # BaseTranscriptionEngine & data models
-│   │   ├── whisper_engine.py  # Faster-Whisper / CTranslate2 adapter & PyAV compatibility
+│   │   ├── base.py            # BaseTranscriptionEngine, ModelMetadata, ModelRegistry
+│   │   ├── whisper_engine.py  # Faster-Whisper / CTranslate2 adapter
 │   │   ├── parakeet_engine.py # NeMo FastConformer ONNX adapter
 │   │   └── mock_engine.py     # Deterministic mock engine for testing
+│   ├── services/              # Background daemons
+│   │   └── watcher.py         # AudioFolderWatcher watched folder service
+│   ├── server/                # FastAPI backend server
+│   │   ├── app.py             # Server factory & StaticFiles mount
+│   │   ├── job_queue.py       # Asynchronous transcription worker threads
+│   │   ├── model_service.py   # Model cache & memory lifecycle manager
+│   │   ├── record_service.py  # Server-side recording controller
+│   │   ├── ws.py              # WebSocket handlers (/api/v1/ws/live, /api/v1/ws/jobs)
+│   │   └── routes/            # REST API routers (system, config, models, transcribe, etc.)
+│   ├── web/                   # 100% self-contained Browser Single-Page Application (SPA)
+│   │   ├── index.html         # Application shell & SVG sprite
+│   │   ├── css/               # tokens.css (Dark/Light themes) & styles.css
+│   │   └── js/                # app.js router, api.js client, and 6 view modules
 │   ├── cli/                   # Click command-line interface
-│   │   └── main.py            # CLI entrypoint (record, transcribe, batch, models, info)
+│   │   └── main.py            # CLI entrypoint (local-voice & local-voice-studio)
 │   └── gui/                   # PySide6 desktop application
 │       ├── main_window.py     # 6-state desktop GUI workflow & offline prompts
 │       ├── widgets/           # Specialized UI components (AudioVUMeter, TranscriptEditor)
 │       └── styles.py          # Dark studio theme & accessible color palette
-├── tests/                     # 40 automated unit, integration, and security tests
+├── tests/                     # 91 automated unit, integration, and security tests
+├── scripts/                   # Shell completions and deployment helpers
+│   └── completions/           # Tab completions for bash and zsh
 ├── docs/                      # Architectural specifications, research & QA reports
 │   ├── PRODUCT_SPEC.md        # Complete product specification
 │   ├── ARCHITECTURE.md        # Technical architecture documentation
-│   ├── research/MODEL_RESEARCH.md # Deep-dive model benchmarks & licenses
-│   ├── design/UI_UX_SPECIFICATION.md # Wireframes, visual tokens & design system
-│   ├── audit/INITIAL_AUDIT.md # Security, privacy & licensing findings
-│   └── qa/TEST_PLAN.md        # QA test matrix and verification criteria
-├── pyproject.toml             # PEP 621 package specification & metadata
+│   ├── design/BROWSER_UI_SPEC.md # Browser UI specification
+│   ├── audit/PHASE_1_BACKEND_AUDIT.md # Security audit findings
+│   └── qa/QA_REPORT_PHASE_2.md # Browser UI & CLI QA verification report
+├── local-voice-studio.desktop # Linux Freedesktop application entry
+├── local-voice-studio.service # Systemd user service unit
+├── pyproject.toml             # PEP 621 package specification & metadata (v0.2.0)
 ├── run.sh                     # Executable runner script & environment wrapper
 ├── LICENSE                    # MIT License
-├── LICENSE-3RD-PARTY.md       # Third-party licensing attributions
 └── CONTRIBUTING.md            # Contribution guidelines & code standards
 ```
 

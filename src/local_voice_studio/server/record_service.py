@@ -1,0 +1,172 @@
+"""Server-side recording controller wrapping AudioRecorder with thread-safety and VU meter callbacks."""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Union
+
+from local_voice_studio.config.manager import get_settings_manager
+from local_voice_studio.core.converter import generate_recording_filename
+from local_voice_studio.core.recorder import (
+    AudioLevelInfo,
+    AudioRecorder,
+    AudioRecorderError,
+    RecorderState,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class RecordService:
+    """Manages server-side microphone audio recording sessions and live VU level streaming."""
+
+    def __init__(self):
+        self._lock = threading.RLock()
+        self._level_listeners: List[Callable[[AudioLevelInfo], None]] = []
+        self._latest_level: AudioLevelInfo = AudioLevelInfo(
+            rms=0.0,
+            peak=0.0,
+            dbfs=-96.0,
+            normalized=0.0,
+            timestamp=time.time(),
+        )
+        self._recorder = AudioRecorder(on_level_callback=self._on_audio_level)
+
+    def _on_audio_level(self, level: AudioLevelInfo) -> None:
+        with self._lock:
+            self._latest_level = level
+            listeners = list(self._level_listeners)
+        for listener in listeners:
+            try:
+                listener(level)
+            except Exception as e:
+                logger.debug("Level listener callback error: %s", e)
+
+    def add_level_listener(self, listener: Callable[[AudioLevelInfo], None]) -> None:
+        with self._lock:
+            if listener not in self._level_listeners:
+                self._level_listeners.append(listener)
+
+    def remove_level_listener(self, listener: Callable[[AudioLevelInfo], None]) -> None:
+        with self._lock:
+            if listener in self._level_listeners:
+                self._level_listeners.remove(listener)
+
+    @property
+    def state(self) -> RecorderState:
+        return self._recorder.state
+
+    @property
+    def current_duration(self) -> float:
+        return self._recorder.get_elapsed_time()
+
+    @property
+    def current_level(self) -> AudioLevelInfo:
+        with self._lock:
+            return self._latest_level
+
+    def get_status(self) -> Dict[str, Any]:
+        """Return current recorder state, duration, and level metrics."""
+        level = self.current_level
+        return {
+            "state": self.state.value,
+            "duration_seconds": round(self.current_duration, 2),
+            "level": {
+                "rms": round(level.rms, 4),
+                "peak": round(level.peak, 4),
+                "dbfs": round(level.dbfs, 2),
+                "normalized": round(level.normalized, 4),
+            },
+            "backend": self._recorder.active_backend_name,
+        }
+
+    def start_recording(
+        self,
+        device: Optional[Union[int, str]] = None,
+        sample_rate: Optional[int] = None,
+        channels: Optional[int] = None,
+        backend: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Start a new recording session."""
+        with self._lock:
+            config = get_settings_manager().config
+            sr = sample_rate or config.sample_rate
+            ch = channels or config.channels
+            dev = device if device is not None else config.audio_device
+            back = backend or config.audio_backend
+
+            self._recorder.sample_rate = sr
+            self._recorder.channels = ch
+            self._recorder.backend_preference = back
+
+            self._recorder.start(device=dev)
+            return self.get_status()
+
+    def pause_recording(self) -> Dict[str, Any]:
+        """Pause active recording."""
+        with self._lock:
+            self._recorder.pause()
+            return self.get_status()
+
+    def resume_recording(self) -> Dict[str, Any]:
+        """Resume paused recording."""
+        with self._lock:
+            self._recorder.resume()
+            return self.get_status()
+
+    def stop_recording(
+        self,
+        output_path: Optional[Union[str, Path]] = None,
+        format: str = "wav",
+    ) -> Dict[str, Any]:
+        """Stop recording and save audio file to disk."""
+        with self._lock:
+            config = get_settings_manager().config
+            recordings_dir = Path(config.recordings_dir).resolve()
+            recordings_dir.mkdir(parents=True, exist_ok=True)
+
+            if output_path is not None:
+                candidate = Path(output_path)
+                resolved = candidate.resolve() if candidate.is_absolute() else (recordings_dir / candidate).resolve()
+                if not resolved.is_relative_to(recordings_dir):
+                    raise AudioRecorderError(
+                        f"Security violation: output_path must reside within recordings_dir ({recordings_dir})"
+                    )
+                save_dest = resolved
+            else:
+                save_dest = generate_recording_filename(
+                    prefix="recording",
+                    ext=format,
+                    directory=recordings_dir,
+                )
+
+            duration_before_stop = self.current_duration
+            self._recorder.stop()
+            saved_path = self._recorder.save(output_path=save_dest, format=format)
+            meta = self._recorder.get_metadata()
+
+            return {
+                "status": "stopped",
+                "output_path": str(saved_path),
+                "filename": saved_path.name,
+                "duration_seconds": round(duration_before_stop, 3),
+                "sample_rate": meta.sample_rate,
+                "channels": meta.channels,
+                "backend_used": meta.backend_used,
+            }
+
+
+_global_record_service: Optional[RecordService] = None
+_record_lock = threading.Lock()
+
+
+def get_record_service() -> RecordService:
+    """Retrieve or initialize the global RecordService instance."""
+    global _global_record_service
+    with _record_lock:
+        if _global_record_service is None:
+            _global_record_service = RecordService()
+        return _global_record_service

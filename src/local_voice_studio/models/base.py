@@ -78,6 +78,7 @@ class ModelMetadata:
     description: str
     license: str
     hf_repo_id: Optional[str] = None
+    revision: Optional[str] = None
 
 
 class BaseTranscriptionEngine(abc.ABC):
@@ -142,6 +143,7 @@ MODEL_CATALOG: Dict[str, ModelMetadata] = {
         description="Flagship multilingual model with state-of-the-art Urdu & English transcription and 4x-8x faster decoder.",
         license="MIT",
         hf_repo_id="deepdml/faster-whisper-large-v3-turbo-ct2",
+        revision="4df90f75321148c3a29a9e2351b7ddf8f5b115a8",
     ),
     "whisper-small": ModelMetadata(
         key="whisper-small",
@@ -154,6 +156,7 @@ MODEL_CATALOG: Dict[str, ModelMetadata] = {
         description="Balanced multilingual model optimized for low-resource environments and laptops.",
         license="MIT",
         hf_repo_id="Systran/faster-whisper-small",
+        revision="536b0662742c02347bc0e980a01041f333bce120",
     ),
     "whisper-base": ModelMetadata(
         key="whisper-base",
@@ -166,6 +169,7 @@ MODEL_CATALOG: Dict[str, ModelMetadata] = {
         description="Lightweight multilingual model for rapid preview and testing.",
         license="MIT",
         hf_repo_id="Systran/faster-whisper-base",
+        revision="e66e60b450529e843b09228e93240a2fe7e63b15",
     ),
     "whisper-tiny": ModelMetadata(
         key="whisper-tiny",
@@ -178,6 +182,7 @@ MODEL_CATALOG: Dict[str, ModelMetadata] = {
         description="Ultra-lightweight model with minimal memory footprint (<150MB RAM).",
         license="MIT",
         hf_repo_id="Systran/faster-whisper-tiny",
+        revision="d90ca5fe260221311c53c58e660288d3deb8d356",
     ),
     "parakeet-ctc-0.6b": ModelMetadata(
         key="parakeet-ctc-0.6b",

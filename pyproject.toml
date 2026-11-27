@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "local-voice-studio"
-version = "0.1.0"
+version = "0.2.0"
 description = "High-performance, local-first voice recording and speech-to-text workstation"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -64,22 +64,42 @@ transcription = [
     "faster-whisper>=1.0.0",
     "onnxruntime>=1.16.0",
 ]
+server = [
+    "fastapi>=0.100.0",
+    "uvicorn>=0.23.0",
+    "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "psutil>=5.9.0",
+    "python-multipart>=0.0.6",
+    "websockets>=11.0",
+]
 dev = [
     "pytest>=8.0.0",
     "pytest-cov>=4.1.0",
     "ruff>=0.1.0",
+    "httpx>=0.24.0",
 ]
 all = [
-    "local-voice-studio[audio,gui,transcription,dev]",
+    "local-voice-studio[audio,gui,transcription,server,dev]",
 ]
 
 [project.scripts]
+local-voice = "local_voice_studio.cli.main:main"
 local-voice-studio = "local_voice_studio.cli.main:main"
 local-voice-studio-cli = "local_voice_studio.cli.main:main"
 local-voice-studio-gui = "local_voice_studio.gui.main:main"
+local-voice-studio-server = "local_voice_studio.server.app:start_server"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+local_voice_studio = [
+    "web/*",
+    "web/css/*",
+    "web/js/*",
+    "web/js/views/*",
+]
 
 [tool.pytest.ini_options]
 minversion = "7.0"

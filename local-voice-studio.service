@@ -1,0 +1,22 @@
+[Unit]
+Description=Local Voice Studio API & Web Service (127.0.0.1:8000)
+Documentation=https://github.com/hanzlaahmadcheema/local-voice-studio
+After=network.target sound.target
+
+[Service]
+Type=simple
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/env python3 -m local_voice_studio.server.app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=10s
+
+# Sandboxing & Security Hardening
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=%h/.config/local_voice_studio %h/.cache/local_voice_studio %h/.local/share/local_voice_studio %h/Music %h/Recordings %h/Downloads
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
