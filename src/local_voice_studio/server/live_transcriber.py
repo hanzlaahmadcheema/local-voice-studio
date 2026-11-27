@@ -224,6 +224,8 @@ class LiveStreamingTranscriber:
             self._is_active = False
             self._is_paused = False
             remaining_chunks = list(self._current_utterance_chunks)
+            if not remaining_chunks and self._pre_speech_ring_buffer:
+                remaining_chunks = list(self._pre_speech_ring_buffer)
             self._current_utterance_chunks.clear()
             self._speech_active = False
             self._pre_speech_ring_buffer.clear()
@@ -231,14 +233,14 @@ class LiveStreamingTranscriber:
 
         if remaining_chunks:
             frames_count = sum(len(c) for c in remaining_chunks)
-            if (frames_count / self.sample_rate) >= self.min_speech_duration:
+            if (frames_count / self.sample_rate) >= min(0.1, self.min_speech_duration):
                 with self._lock:
                     self._sentence_id += 1
                     s_id = self._sentence_id
                 audio_complete = np.concatenate(remaining_chunks)
                 self._submit_task("final", audio_complete, model_key, s_id)
 
-        self.wait_idle(timeout=3.0)
+        self.wait_idle(timeout=10.0)
 
         with self._lock:
             return list(self._finalized_sentences)

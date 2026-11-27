@@ -379,6 +379,16 @@ export const RecordView = {
         : this.committedSentences;
       const fullText = (res.live_transcript || finalized.join(" ") || "").trim();
 
+      // If zero sentences captured but an audio file was saved, fallback to transcribing the saved file
+      if (finalized.length === 0 && res.output_path) {
+        if (statusText) statusText.textContent = "Transcribing recorded audio...";
+        await this.transcribeSavedFile(res.output_path);
+        const openBtn = document.getElementById("btn-open-workspace");
+        if (openBtn) openBtn.style.display = "inline-flex";
+        if (statusText) statusText.textContent = "Completed (transcribed from saved file)";
+        return;
+      }
+
       const isUrdu = /[\u0600-\u06FF]/.test(fullText);
 
       // Create transcript result object for Workspace

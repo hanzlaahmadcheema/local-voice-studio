@@ -275,6 +275,71 @@ def test_api_record_model_endpoints():
     client.post("/api/v1/record/model", json={"model": "whisper-large-v3-turbo"})
 
 
+def test_record_service_saved_file_fallback_on_zero_sentences():
+    from pathlib import Path
+
+    class FallbackTestEngine(BaseTranscriptionEngine):
+        def __init__(self):
+            super().__init__()
+            self.is_loaded = True
+            self.current_model_key = "dummy-fallback"
+
+        def load(self, model_key="dummy-fallback", device="cpu", compute_type="int8", local_files_only=False):
+            self.is_loaded = True
+
+        def unload(self):
+            self.is_loaded = False
+
+        def is_available(self) -> bool:
+            return True
+
+        def transcribe(
+            self,
+            audio_path,
+            language=None,
+            task="transcribe",
+            progress_callback=None,
+            beam_size=5,
+            without_timestamps=False,
+            vad_filter=True,
+            word_timestamps=True,
+        ) -> TranscriptionResult:
+            return TranscriptionResult(
+                text="Recovered speech from saved audio file.",
+                segments=[
+                    TranscriptionSegment(id=0, start=0.0, end=1.0, text="Recovered speech from saved audio file.")
+                ],
+                language="en",
+                duration=1.0,
+                processing_time=0.01,
+                real_time_factor=0.01,
+                model_name="dummy-fallback",
+                device="cpu",
+            )
+
+    engine = FallbackTestEngine()
+    transcriber = LiveStreamingTranscriber(
+        engine=engine,
+        model_key="dummy-fallback",
+        sync_mode=True,
+    )
+    service = RecordService(live_transcriber=transcriber)
+
+    service.start_recording(backend="virtual", model="dummy-fallback")
+    time.sleep(0.55)
+
+    stop_res = service.stop_recording(output_path="test_fallback_rec.wav")
+    assert stop_res["status"] == "stopped"
+    assert len(stop_res["finalized_sentences"]) > 0
+    assert stop_res["finalized_sentences"] == ["Recovered speech from saved audio file."]
+    assert stop_res["live_transcript"] == "Recovered speech from saved audio file."
+
+    if "output_path" in stop_res:
+        p = Path(stop_res["output_path"])
+        if p.exists():
+            p.unlink()
+
+
 def test_connection_manager_live_transcript_broadcast():
     # Test that ConnectionManager formats live transcript events without crashing
     payload = {

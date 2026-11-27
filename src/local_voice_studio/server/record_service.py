@@ -176,6 +176,56 @@ class RecordService:
             saved_path = self._recorder.save(output_path=save_dest, format=format)
             meta = self._recorder.get_metadata()
 
+            live_transcript = " ".join(finalized_sentences).strip()
+
+            # Automatic fallback: if zero sentences captured from streaming but audio was recorded
+            if len(finalized_sentences) == 0 and duration_before_stop >= 0.5:
+                try:
+                    from local_voice_studio.server.model_service import get_model_service
+
+                    model_svc = get_model_service()
+                    model_key = self._live_transcriber.active_model_key
+                    if getattr(self._live_transcriber, "_engine_override", None) is not None:
+                        engine = self._live_transcriber._engine_override
+                    elif model_svc.is_loaded and model_svc.current_model_key == model_key:
+                        engine = model_svc.get_loaded_engine()
+                    else:
+                        engine = model_svc.load_model(model_key)
+
+                    if engine is not None:
+                        res = engine.transcribe(saved_path)
+                        recovered: List[str] = []
+
+                        # Extract from segments if available
+                        if getattr(res, "segments", None):
+                            for seg in res.segments:
+                                seg_txt = getattr(seg, "text", "").strip()
+                                if seg_txt:
+                                    recovered.append(seg_txt)
+
+                        # Otherwise split result.text by punctuation
+                        if not recovered and getattr(res, "text", None):
+                            import re
+
+                            parts = [p.strip() for p in re.split(r"[.?!।\n]+", res.text) if p.strip()]
+                            if parts:
+                                recovered = parts
+                            elif res.text.strip():
+                                recovered = [res.text.strip()]
+
+                        if recovered:
+                            finalized_sentences = recovered
+                            live_transcript = (
+                                res.text.strip() if getattr(res, "text", None) else " ".join(finalized_sentences).strip()
+                            )
+                            logger.info(
+                                "Fallback file transcription executed for %s, recovered %d sentences",
+                                saved_path.name,
+                                len(finalized_sentences),
+                            )
+                except Exception as e:
+                    logger.warning("Fallback file transcription failed for %s: %s", saved_path, e)
+
             return {
                 "status": "stopped",
                 "output_path": str(saved_path),
@@ -185,7 +235,7 @@ class RecordService:
                 "channels": meta.channels,
                 "backend_used": meta.backend_used,
                 "finalized_sentences": finalized_sentences,
-                "live_transcript": " ".join(finalized_sentences).strip(),
+                "live_transcript": live_transcript,
                 "model": self._live_transcriber.active_model_key,
             }
 
