@@ -25,7 +25,7 @@ def test_cli_version_and_help():
     runner = CliRunner()
     result = runner.invoke(cli, ["--help"])
     assert result.exit_code == 0
-    for cmd in ["record", "transcribe", "batch", "browser", "watch", "models", "config", "system", "server", "history", "benchmark"]:
+    for cmd in ["record", "transcribe", "batch", "browser", "watch", "models", "config", "system", "server", "history", "benchmark", "voice-typing", "desktop"]:
         assert cmd in result.output
 
 
@@ -190,3 +190,30 @@ def test_cli_benchmark_mock():
         data = json.loads(res.output)
         assert "audio_duration_seconds" in data
         assert "real_time_factor" in data
+
+
+def test_cli_voice_typing_commands():
+    """Test voice-typing subcommands: toggle, status, stop."""
+    runner = CliRunner()
+
+    with patch("local_voice_studio.voice_typing.ipc.VoiceTypingIPCClient.status") as mock_status:
+        mock_status.return_value = {
+            "status": "ok",
+            "state": "idle",
+            "model": "whisper-large-v3-turbo",
+            "language": "auto",
+        }
+        res = runner.invoke(cli, ["voice-typing", "status"])
+        assert res.exit_code == 0
+        assert "Voice Typing Daemon Status" in res.output
+        assert "IDLE" in res.output
+
+        res_json = runner.invoke(cli, ["voice-typing", "status", "--json"])
+        assert res_json.exit_code == 0
+        assert '"state": "idle"' in res_json.output
+
+    with patch("local_voice_studio.voice_typing.ipc.VoiceTypingIPCClient.toggle") as mock_toggle:
+        mock_toggle.return_value = {"status": "ok", "state": "listening"}
+        res = runner.invoke(cli, ["voice-typing", "toggle"])
+        assert res.exit_code == 0
+        assert "Voice typing toggled" in res.output

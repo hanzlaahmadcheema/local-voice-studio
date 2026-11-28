@@ -65,6 +65,22 @@ class AppConfig(BaseModel):
     # UI Preferences
     theme: str = Field(default="dark", description="UI theme: dark, light")
 
+    # Voice Typing Preferences
+    voice_typing_hotkey: str = Field(default="Ctrl+Alt+Space", description="Global keyboard shortcut for voice typing toggle")
+    voice_typing_vad_enabled: bool = Field(default=True, description="Enable adaptive energy VAD silence detection for voice typing")
+    voice_typing_vad_timeout: float = Field(default=1.2, ge=0.5, le=5.0, description="VAD silence timeout in seconds before auto-stopping")
+    voice_typing_sound_feedback: bool = Field(default=True, description="Enable audio chime tones for voice typing events")
+    voice_typing_insertion_mode: str = Field(default="auto_insert", description="Text injection mode: auto_insert or clipboard_only")
+    voice_typing_restore_clipboard: bool = Field(default=True, description="Preserve and restore pre-existing clipboard contents after insertion")
+
+    @field_validator("voice_typing_insertion_mode")
+    @classmethod
+    def validate_insertion_mode(cls, v: str) -> str:
+        clean = v.lower()
+        if clean not in ("auto_insert", "clipboard_only"):
+            raise ValueError(f"Invalid voice_typing_insertion_mode '{v}'. Must be 'auto_insert' or 'clipboard_only'")
+        return clean
+
     @field_validator("device")
     @classmethod
     def validate_device(cls, v: str) -> str:
@@ -135,6 +151,9 @@ class AppConfig(BaseModel):
         elif clean not in ("127.0.0.1", "localhost"):
             logger.warning("Binding server to non-standard address: %s", v)
         return v
+
+
+StudioConfig = AppConfig
 
 
 class SettingsManager:

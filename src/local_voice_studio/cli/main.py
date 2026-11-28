@@ -982,6 +982,97 @@ def benchmark_cmd(model: str, duration: float, as_json: bool):
     click.echo("=" * 64)
 
 
+# -------------------------------------------------------------------------
+# Command Group: voice-typing & Command: desktop
+# -------------------------------------------------------------------------
+
+@cli.group("voice-typing")
+def voice_typing_group():
+    """System-wide voice typing daemon, IPC toggle, and status controls."""
+    pass
+
+
+@voice_typing_group.command("start")
+@click.option("--model", "-m", default=None, help="Transcription model to use for voice typing.")
+@click.option("--language", "-l", default=None, help="Default language (ISO code e.g. 'ur', 'en', or 'auto').")
+def voice_typing_start(model: Optional[str], language: Optional[str]):
+    """Start the background desktop voice typing daemon with system tray and HUD overlay."""
+    click.echo("Starting Local Voice Studio Voice Typing Daemon...")
+    from local_voice_studio.gui.desktop_daemon import run_desktop_daemon
+    from local_voice_studio.voice_typing.service import VoiceTypingService
+
+    vts = VoiceTypingService(model_key=model, language=language)
+    run_desktop_daemon(service=vts)
+
+
+@voice_typing_group.command("toggle")
+def voice_typing_toggle():
+    """Send toggle signal to the running voice typing daemon to start/stop dictation."""
+    from local_voice_studio.voice_typing.ipc import VoiceTypingIPCClient
+
+    client = VoiceTypingIPCClient()
+    resp = client.toggle()
+    if resp.get("status") == "ok":
+        click.echo(f"Voice typing toggled. Daemon state: {resp.get('state', 'unknown')}")
+    else:
+        click.echo(f"Error: {resp.get('message', 'Failed to toggle voice typing')}", err=True)
+        sys.exit(1)
+
+
+@voice_typing_group.command("stop")
+def voice_typing_stop():
+    """Send stop signal to the running voice typing daemon."""
+    from local_voice_studio.voice_typing.ipc import VoiceTypingIPCClient
+
+    client = VoiceTypingIPCClient()
+    resp = client.stop()
+    if resp.get("status") == "ok":
+        click.echo(f"Voice typing stop requested. Daemon state: {resp.get('state', 'unknown')}")
+    else:
+        click.echo(f"Error: {resp.get('message', 'Failed to stop voice typing')}", err=True)
+        sys.exit(1)
+
+
+@voice_typing_group.command("status")
+@click.option("--json", "as_json", is_flag=True, default=False, help="Output status as JSON.")
+def voice_typing_status(as_json: bool):
+    """Check running voice typing daemon status, state, model, and language."""
+    from local_voice_studio.voice_typing.ipc import VoiceTypingIPCClient
+
+    client = VoiceTypingIPCClient()
+    resp = client.status()
+    if as_json:
+        click.echo(json.dumps(resp, indent=2))
+        return
+
+    if resp.get("status") == "ok":
+        click.echo("=" * 50)
+        click.echo("  Voice Typing Daemon Status")
+        click.echo("=" * 50)
+        click.echo("  Status   : RUNNING")
+        click.echo(f"  State    : {resp.get('state', 'unknown').upper()}")
+        click.echo(f"  Model    : {resp.get('model', 'unknown')}")
+        click.echo(f"  Language : {resp.get('language', 'auto')}")
+        if resp.get("error"):
+            click.echo(f"  Error    : {resp.get('error')}")
+        click.echo("=" * 50)
+    else:
+        click.echo(f"Voice Typing Daemon: NOT RUNNING ({resp.get('message', 'offline')})")
+        sys.exit(1)
+
+
+@cli.command("desktop")
+@click.option("--model", "-m", default=None, help="Transcription model to use.")
+@click.option("--language", "-l", default=None, help="Default language (e.g. 'ur', 'en').")
+def desktop_cmd(model: Optional[str], language: Optional[str]):
+    """Alias for 'local-voice voice-typing start': run background desktop voice typing."""
+    from local_voice_studio.gui.desktop_daemon import run_desktop_daemon
+    from local_voice_studio.voice_typing.service import VoiceTypingService
+
+    vts = VoiceTypingService(model_key=model, language=language)
+    run_desktop_daemon(service=vts)
+
+
 def main():
     """Primary entrypoint for local-voice and local-voice-studio CLI."""
     cli()

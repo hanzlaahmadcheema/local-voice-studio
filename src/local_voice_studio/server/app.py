@@ -23,6 +23,7 @@ from local_voice_studio.server.routes import (
     record_router,
     system_router,
     transcribe_router,
+    voice_typing_router,
     ws_router,
 )
 from local_voice_studio.storage.history import get_history_repository
@@ -77,6 +78,7 @@ def create_app() -> FastAPI:
     app.include_router(jobs_router, prefix=api_prefix)
     app.include_router(record_router, prefix=api_prefix)
     app.include_router(history_router, prefix=api_prefix)
+    app.include_router(voice_typing_router, prefix=api_prefix)
     app.include_router(ws_router, prefix=api_prefix)
 
     # API status endpoint
