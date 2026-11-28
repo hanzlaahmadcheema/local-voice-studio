@@ -1,10 +1,11 @@
-"""Unit tests for VoiceTypingService, Adaptive VAD, and Audio Chimes."""
+"""Unit tests for VoiceTypingService, Adaptive VAD, Audio Chimes, and Concurrency Hardening."""
 
 import threading
 import time
 from unittest.mock import MagicMock, patch
 import numpy as np
 
+from local_voice_studio.core.recorder import RecorderState
 from local_voice_studio.models.base import TranscriptionResult
 from local_voice_studio.voice_typing.chimes import (
     generate_feedback_tone,
@@ -78,6 +79,7 @@ def test_service_lifecycle_transitions(monkeypatch):
     with patch("local_voice_studio.server.model_service.get_model_service") as mock_get_ms:
         ms = MagicMock()
         ms.get_loaded_engine.return_value = mock_engine
+        ms.current_model_key = "mock-engine"
         mock_get_ms.return_value = ms
 
         text = service.stop_and_transcribe()
@@ -116,6 +118,7 @@ def test_service_urdu_prompt_anchoring(monkeypatch):
     with patch("local_voice_studio.server.model_service.get_model_service") as mock_get_ms:
         ms = MagicMock()
         ms.get_loaded_engine.return_value = mock_engine
+        ms.current_model_key = "mock-engine"
         mock_get_ms.return_value = ms
 
         service.stop_and_transcribe()
@@ -155,6 +158,123 @@ def test_service_adaptive_vad_auto_stop(monkeypatch):
 
     # Stop should have been triggered
     assert stop_called.wait(timeout=1.0)
+
+
+def test_service_toggle_debounced():
+    """Verify DEFECT-001 fix: rapid toggle calls within 250ms are debounced."""
+    injector = MagicMock(spec=TextInjector)
+    service = VoiceTypingService(language="en", model_key="mock-engine", injector=injector)
+
+    with patch.object(service, "start_listening") as mock_start:
+        service.toggle()
+        mock_start.assert_called_once()
+
+        # Second toggle within 50ms should be debounced
+        service.toggle()
+        assert mock_start.call_count == 1
+
+
+def test_service_toggle_synchronous_transcribing(monkeypatch):
+    """Verify DEFECT-001 fix: toggle transitions state to TRANSCRIBING under lock before spawning worker."""
+    injector = MagicMock(spec=TextInjector)
+    service = VoiceTypingService(language="en", model_key="mock-engine", injector=injector)
+    service._state = VoiceTypingState.LISTENING
+
+    # Reset toggle timestamp so debounce doesn't block
+    service._last_toggle_time = 0.0
+
+    with patch("threading.Thread") as mock_thread:
+        service.toggle()
+        # State must immediately be TRANSCRIBING
+        assert service.state == VoiceTypingState.TRANSCRIBING
+        mock_thread.assert_called_once()
+
+
+def test_service_toggle_during_transcribing_cancels():
+    """Verify DEFECT-001 / DEFECT-008: toggle during active transcription requests cancellation."""
+    injector = MagicMock(spec=TextInjector)
+    service = VoiceTypingService(language="en", model_key="mock-engine", injector=injector)
+    service._state = VoiceTypingState.TRANSCRIBING
+    service._last_toggle_time = 0.0
+
+    with patch.object(service, "cancel") as mock_cancel:
+        service.toggle()
+        mock_cancel.assert_called_once()
+
+
+def test_service_model_switch_sync_reload(monkeypatch):
+    """Verify DEFECT-002 fix: switching model_key forces model reload even if an engine is loaded."""
+    injector = MagicMock(spec=TextInjector)
+    service = VoiceTypingService(language="en", model_key="whisper-tiny", injector=injector)
+    service._state = VoiceTypingState.LISTENING
+
+    dummy_audio = np.zeros(16000 * 1, dtype=np.float32)
+    monkeypatch.setattr(service.recorder, "stop", lambda: dummy_audio)
+
+    loaded_engine = MagicMock()
+    loaded_engine.is_loaded = True
+    new_engine = MagicMock()
+    new_engine.is_loaded = True
+    new_engine.transcribe.return_value = TranscriptionResult(text="OK", language="en", duration=1.0, segments=[])
+
+    with patch("local_voice_studio.server.model_service.get_model_service") as mock_get_ms:
+        ms = MagicMock()
+        # Currently loaded engine is whisper-large-v3-turbo, but service wants whisper-tiny
+        ms.get_loaded_engine.return_value = loaded_engine
+        ms.current_model_key = "whisper-large-v3-turbo"
+        ms.load_model.return_value = new_engine
+        mock_get_ms.return_value = ms
+
+        service.stop_and_transcribe()
+        ms.load_model.assert_called_once_with("whisper-tiny")
+
+
+def test_service_vad_thread_storm_prevented():
+    """Verify DEFECT-005 fix: repeated audio chunks after VAD timeout do not spawn redundant threads."""
+    injector = MagicMock(spec=TextInjector)
+    service = VoiceTypingService(language="en", model_key="mock-engine", vad_timeout=0.05, injector=injector)
+    service._state = VoiceTypingState.LISTENING
+    service._speech_detected = True
+    service._silence_start_time = time.time() - 0.1  # Elapsed > vad_timeout
+
+    with patch("threading.Thread") as mock_thread:
+        silence_chunk = np.zeros(480, dtype=np.float32)
+        # Feed chunk 1
+        service._on_audio_chunk(silence_chunk)
+        assert mock_thread.call_count == 1
+
+        # Feed chunk 2 immediately: must NOT spawn second thread
+        service._on_audio_chunk(silence_chunk)
+        assert mock_thread.call_count == 1
+
+
+def test_service_cancellation_aborts_injection(monkeypatch):
+    """Verify DEFECT-008 fix: cancel event aborts in-flight text injection."""
+    injector = MagicMock(spec=TextInjector)
+    service = VoiceTypingService(language="en", model_key="mock-engine", injector=injector)
+    service._state = VoiceTypingState.TRANSCRIBING
+
+    dummy_audio = np.zeros(16000 * 1, dtype=np.float32)
+    monkeypatch.setattr(service.recorder, "stop", lambda: dummy_audio)
+
+    # Signal cancellation
+    service._cancel_event.set()
+
+    result = service.stop_and_transcribe()
+    assert result == ""
+    assert service.state == VoiceTypingState.IDLE
+    injector.inject.assert_not_called()
+
+
+def test_service_recorder_error_propagates():
+    """Verify DEFECT-009 fix: AudioRecorder ERROR transitions service to ERROR state."""
+    injector = MagicMock(spec=TextInjector)
+    service = VoiceTypingService(language="en", model_key="mock-engine", injector=injector)
+    service._state = VoiceTypingState.LISTENING
+
+    service._on_recorder_state_change(RecorderState.ERROR)
+    assert service.state == VoiceTypingState.ERROR
+    assert "hardware error" in (service.error_message or "")
 
 
 def test_service_history_buffer_limit():

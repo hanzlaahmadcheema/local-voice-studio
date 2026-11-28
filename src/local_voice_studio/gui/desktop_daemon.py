@@ -7,11 +7,13 @@ active, the non-focus overlay ready, and the Unix socket IPC listening for hotke
 from __future__ import annotations
 
 import logging
+import platform
 import signal
 import sys
 from typing import Optional
 
-from local_voice_studio.gui.qt import QApplication
+from local_voice_studio.config.manager import get_settings_manager
+from local_voice_studio.gui.qt import QApplication, QTimer
 from local_voice_studio.gui.tray import VoiceTypingTray
 from local_voice_studio.gui.voice_typing_overlay import VoiceTypingOverlay
 from local_voice_studio.voice_typing.ipc import VoiceTypingIPCServer
@@ -46,9 +48,30 @@ def run_desktop_daemon(service: Optional[VoiceTypingService] = None) -> int:
     app._tray = VoiceTypingTray(service=vts)
     app._tray.show()
 
+    # Win32 Global Hotkey registration (DEFECT-010)
+    win32_hotkey = None
+    if platform.system() == "Windows":
+        try:
+            from local_voice_studio.voice_typing.hotkey import Win32HotkeyFilter
+
+            cfg = get_settings_manager().config
+            hotkey_str = getattr(cfg, "voice_typing_hotkey", "Ctrl+Alt+Space")
+            win32_hotkey = Win32HotkeyFilter(on_hotkey_callback=vts.toggle, hotkey_str=hotkey_str)
+            if win32_hotkey.register():
+                app.installNativeEventFilter(win32_hotkey)
+        except Exception as e:
+            logger.warning("Failed to install Win32 global hotkey filter: %s", e)
+
+    # Periodic timer to allow Python signal servicing in Qt event loop (DEFECT-011)
+    sig_timer = QTimer()
+    sig_timer.timeout.connect(lambda: None)
+    sig_timer.start(200)
+
     # Graceful exit handling
     def cleanup():
         logger.info("Shutting down desktop voice typing daemon...")
+        if win32_hotkey is not None:
+            win32_hotkey.unregister()
         ipc_server.stop()
         vts.cancel()
 

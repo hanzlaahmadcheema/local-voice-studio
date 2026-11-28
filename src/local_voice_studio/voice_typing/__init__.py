@@ -8,6 +8,7 @@ from local_voice_studio.voice_typing.chimes import (
     generate_feedback_tone,
     play_feedback_tone,
 )
+from local_voice_studio.voice_typing.hotkey import Win32HotkeyFilter
 from local_voice_studio.voice_typing.injector import TextInjector
 from local_voice_studio.voice_typing.ipc import (
     VoiceTypingIPCClient,
@@ -26,6 +27,7 @@ __all__ = [
     "VoiceTypingIPCServer",
     "VoiceTypingService",
     "VoiceTypingState",
+    "Win32HotkeyFilter",
     "generate_feedback_tone",
     "get_default_socket_path",
     "get_voice_typing_service",

@@ -58,12 +58,27 @@ class VoiceTypingIPCServer:
             return
 
         if platform.system() != "Windows":
-            # Clean up stale socket file if it exists
+            # Clean up stale socket file if it exists, probing first (DEFECT-006)
             if self.socket_path.exists():
+                probe_sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                probe_sock.settimeout(0.1)
                 try:
-                    self.socket_path.unlink()
+                    probe_sock.connect(str(self.socket_path))
+                    probe_sock.close()
+                    raise RuntimeError(f"Another VoiceTyping daemon is already running on {self.socket_path}")
+                except (ConnectionRefusedError, FileNotFoundError):
+                    try:
+                        self.socket_path.unlink()
+                    except Exception as e:
+                        logger.debug("Failed to remove stale socket: %s", e)
                 except Exception as e:
-                    logger.debug("Failed to remove stale socket: %s", e)
+                    if isinstance(e, RuntimeError):
+                        raise
+                    logger.debug("Socket probe error: %s", e)
+                    try:
+                        self.socket_path.unlink()
+                    except Exception:
+                        pass
 
             self._server_sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             self._server_sock.bind(str(self.socket_path))
@@ -73,8 +88,9 @@ class VoiceTypingIPCServer:
                 pass
             self._server_sock.listen(5)
         else:
-            # On Windows fallback to loopback TCP socket
+            # On Windows fallback to loopback TCP socket with SO_REUSEADDR (DEFECT-012)
             self._server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            self._server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             self._server_sock.bind(("127.0.0.1", 18001))
             self._server_sock.listen(5)
 

@@ -72,6 +72,7 @@ class AppConfig(BaseModel):
     voice_typing_sound_feedback: bool = Field(default=True, description="Enable audio chime tones for voice typing events")
     voice_typing_insertion_mode: str = Field(default="auto_insert", description="Text injection mode: auto_insert or clipboard_only")
     voice_typing_restore_clipboard: bool = Field(default=True, description="Preserve and restore pre-existing clipboard contents after insertion")
+    voice_typing_restore_delay_ms: int = Field(default=250, ge=50, le=2000, description="Clipboard restoration delay in milliseconds")
 
     @field_validator("voice_typing_insertion_mode")
     @classmethod

@@ -26,6 +26,7 @@ TERMINAL_IDENTIFIERS = {
     "xterm",
     "foot",
     "wezterm",
+    "wezterm-gui",
     "terminator",
     "urxvt",
     "rxvt",
@@ -38,6 +39,12 @@ TERMINAL_IDENTIFIERS = {
     "bash",
     "zsh",
     "fish",
+    "ghostty",
+    "kgx",
+    "rio",
+    "contour",
+    "warp",
+    "tabby",
 }
 
 
@@ -48,12 +55,13 @@ class TextInjector:
         self,
         insertion_mode: str = "auto_insert",
         restore_clipboard: bool = True,
-        restore_delay_ms: int = 60,
+        restore_delay_ms: int = 250,
     ):
         self.insertion_mode = insertion_mode
         self.restore_clipboard = restore_clipboard
         self.restore_delay_ms = restore_delay_ms
         self._last_injected_text: Optional[str] = None
+        self._last_pre_snapshot: Optional[Any] = None
 
     def is_terminal_window(self) -> bool:
         """Detect whether the current foreground/active window is a terminal emulator."""
@@ -72,9 +80,8 @@ class TextInjector:
 
                     data = json.loads(out)
                     cls_name = str(data.get("class", "")).lower()
-                    title = str(data.get("title", "")).lower()
                     for term in TERMINAL_IDENTIFIERS:
-                        if term in cls_name or term in title:
+                        if term in cls_name:
                             return True
                     return False
                 except Exception as e:
@@ -104,9 +111,8 @@ class TextInjector:
                     focused = search_focused(tree)
                     if focused:
                         app_id = str(focused.get("app_id", "")).lower()
-                        name = str(focused.get("name", "")).lower()
                         for term in TERMINAL_IDENTIFIERS:
-                            if term in app_id or term in name:
+                            if term in app_id:
                                 return True
                     return False
                 except Exception as e:
@@ -269,6 +275,7 @@ class TextInjector:
 
         # Universal Zero-Data-Loss Clipboard Flow
         snapshot = self._snapshot_clipboard()
+        self._last_pre_snapshot = snapshot
         self._set_clipboard_text(clean_text)
 
         # Small pause before paste dispatch to ensure clipboard sync
@@ -278,12 +285,13 @@ class TextInjector:
 
         if pasted and self.restore_clipboard and snapshot is not None:
             # Asynchronously restore previous clipboard content after consumer window
-            self._schedule_clipboard_restore(snapshot, delay_ms=self.restore_delay_ms)
+            self._schedule_clipboard_restore(snapshot, staged_text=clean_text, delay_ms=self.restore_delay_ms)
             return {"status": "inserted", "terminal": is_terminal, "text": clean_text}
         elif pasted:
             return {"status": "inserted", "terminal": is_terminal, "text": clean_text}
         else:
             # Fallback mode: Keystroke synthesis failed; leave text in clipboard so user can press Ctrl+V
+            # DEFECT-014: pre-snapshot remains stored in self._last_pre_snapshot for user retrieval
             logger.info("Direct paste synthesis unavailable; falling back to clipboard copy")
             return {"status": "copied_to_clipboard", "terminal": is_terminal, "text": clean_text}
 
@@ -300,7 +308,10 @@ class TextInjector:
         return None
 
     def _snapshot_clipboard(self) -> Optional[Any]:
-        """Create a deep snapshot of current clipboard data across all MIME types."""
+        """Create a deep snapshot of current clipboard data across all MIME types.
+        
+        Fixes BUG-QA-004 by explicitly preserving image variants, HTML, URLs, and text.
+        """
         clipboard = self._get_qt_clipboard()
         if clipboard:
             try:
@@ -311,8 +322,20 @@ class TextInjector:
                     return None
 
                 backup_mime = QMimeData()
+                # BUG-QA-004: Explicitly preserve rich MIME data stored in QVariant
+                if old_mime.hasImage():
+                    backup_mime.setImageData(old_mime.imageData())
+                if old_mime.hasHtml():
+                    backup_mime.setHtml(old_mime.html())
+                if old_mime.hasUrls():
+                    backup_mime.setUrls(old_mime.urls())
+                if old_mime.hasText():
+                    backup_mime.setText(old_mime.text())
+
                 formats: List[str] = old_mime.formats()
                 for fmt in formats:
+                    if fmt in ("text/plain", "text/html", "text/uri-list", "application/x-qt-image") or fmt.startswith("image/"):
+                        continue
                     data: QByteArray = old_mime.data(fmt)
                     backup_mime.setData(fmt, QByteArray(data))
                 return backup_mime
@@ -359,14 +382,24 @@ class TextInjector:
             except Exception:
                 pass
 
-    def _schedule_clipboard_restore(self, snapshot: Any, delay_ms: int = 60) -> None:
-        """Restore previous clipboard state after consumer window elapsed."""
+    def _schedule_clipboard_restore(self, snapshot: Any, staged_text: str = "", delay_ms: int = 250) -> None:
+        """Restore previous clipboard state after consumer window elapsed.
+        
+        Fixes DEFECT-003 (250ms default delay), DEFECT-015 (collision guard), and DEFECT-004 (thread safety).
+        """
         clipboard = self._get_qt_clipboard()
 
         def _restore():
             if clipboard:
                 try:
                     from PySide6.QtCore import QMimeData
+
+                    # DEFECT-015: Collision guard - abort if user copied other text in the interim
+                    if staged_text:
+                        curr_text = clipboard.text()
+                        if curr_text != staged_text:
+                            logger.debug("Clipboard content changed during restore window; aborting restore")
+                            return
 
                     if isinstance(snapshot, QMimeData):
                         clipboard.setMimeData(snapshot)
@@ -377,13 +410,34 @@ class TextInjector:
 
             # Fallback text restore
             if isinstance(snapshot, str):
+                if staged_text:
+                    try:
+                        if shutil.which("wl-paste"):
+                            curr = subprocess.check_output(["wl-paste"], timeout=0.1, stderr=subprocess.DEVNULL).decode("utf-8", errors="ignore")
+                            if curr != staged_text:
+                                logger.debug("Fallback clipboard changed; aborting restore")
+                                return
+                        elif shutil.which("xclip"):
+                            curr = subprocess.check_output(["xclip", "-o", "-selection", "clipboard"], timeout=0.1, stderr=subprocess.DEVNULL).decode("utf-8", errors="ignore")
+                            if curr != staged_text:
+                                logger.debug("Fallback clipboard changed; aborting restore")
+                                return
+                    except Exception:
+                        pass
                 self._set_clipboard_text(snapshot)
 
-        # Check if Qt event loop can handle singleShot
+        # DEFECT-004: Ensure timer callback dispatches on Qt GUI event loop if available
         try:
             from PySide6.QtCore import QTimer
+            from PySide6.QtGui import QGuiApplication
 
-            QTimer.singleShot(delay_ms, _restore)
+            app = QGuiApplication.instance()
+            if app:
+                QTimer.singleShot(delay_ms, _restore)
+            else:
+                timer = threading.Timer(delay_ms / 1000.0, _restore)
+                timer.daemon = True
+                timer.start()
         except Exception:
             timer = threading.Timer(delay_ms / 1000.0, _restore)
             timer.daemon = True

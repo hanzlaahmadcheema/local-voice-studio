@@ -2,6 +2,7 @@
 
 import time
 from unittest.mock import MagicMock, patch
+import pytest
 from fastapi.testclient import TestClient
 
 from local_voice_studio.server.app import app
@@ -51,6 +52,42 @@ def test_ipc_socket_toggle_and_status(tmp_path):
         assert toggle_resp.get("state") == "listening"
         mock_service.toggle.assert_called_once()
 
+    finally:
+        server.stop()
+
+
+def test_ipc_active_daemon_probe_raises_runtime_error(tmp_path):
+    """Verify DEFECT-006 fix: Starting a second daemon while one is active raises RuntimeError."""
+    sock_path = tmp_path / "active_vt.sock"
+
+    mock_service_1 = MagicMock(spec=VoiceTypingService)
+    mock_service_2 = MagicMock(spec=VoiceTypingService)
+
+    server_1 = VoiceTypingIPCServer(service=mock_service_1, socket_path=sock_path)
+    server_1.start()
+    time.sleep(0.05)
+
+    try:
+        server_2 = VoiceTypingIPCServer(service=mock_service_2, socket_path=sock_path)
+        with pytest.raises(RuntimeError, match="Another VoiceTyping daemon is already running"):
+            server_2.start()
+    finally:
+        server_1.stop()
+
+
+def test_ipc_stale_socket_recovery(tmp_path):
+    """Verify DEFECT-006 fix: Stale socket with no listener is cleanly unlinked and starts successfully."""
+    sock_path = tmp_path / "stale_vt.sock"
+    # Create an orphaned file at the socket path
+    sock_path.touch()
+
+    mock_service = MagicMock(spec=VoiceTypingService)
+    server = VoiceTypingIPCServer(service=mock_service, socket_path=sock_path)
+    # Should not raise RuntimeError because connection to stale socket fails
+    server.start()
+    try:
+        assert server._running is True
+        assert sock_path.exists()
     finally:
         server.stop()
 
@@ -123,4 +160,3 @@ def test_ipc_socket_permissions(tmp_path):
         assert sock_mode == 0o600
     finally:
         server.stop()
-

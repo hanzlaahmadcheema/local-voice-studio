@@ -1,4 +1,4 @@
-"""Unit tests for Voice Typing GUI components: Overlay, System Tray, and Preferences Dialog."""
+"""Unit tests for Voice Typing GUI components: Overlay, System Tray, Preferences Dialog, and Win32 Hotkey."""
 
 import os
 from unittest.mock import MagicMock, patch
@@ -11,6 +11,7 @@ from local_voice_studio.gui.qt import QApplication, Qt
 from local_voice_studio.gui.tray import VoiceTypingTray
 from local_voice_studio.gui.voice_typing_dialog import VoiceTypingPreferencesDialog
 from local_voice_studio.gui.voice_typing_overlay import VoiceTypingOverlay
+from local_voice_studio.voice_typing.hotkey import Win32HotkeyFilter
 from local_voice_studio.voice_typing.service import (
     VoiceTypingService,
     VoiceTypingState,
@@ -141,3 +142,26 @@ def test_preferences_dialog_defaults_and_save(qapp):
         saved = mock_update.call_args[0][0]
         assert saved["voice_typing_vad_timeout"] == 1.8
         assert saved["voice_typing_vad_enabled"] is True
+
+
+def test_win32_hotkey_filter_registration():
+    """Verify DEFECT-010 fix: Win32HotkeyFilter parses modifiers and invokes user32.RegisterHotKey."""
+    cb = MagicMock()
+    filter_obj = Win32HotkeyFilter(on_hotkey_callback=cb, hotkey_str="Ctrl+Alt+Space")
+
+    with patch("platform.system", return_value="Windows"), \
+         patch("ctypes.windll", create=True) as mock_windll:
+
+        mock_user32 = MagicMock()
+        mock_windll.user32 = mock_user32
+        mock_user32.RegisterHotKey.return_value = 1
+
+        registered = filter_obj.register()
+        assert registered is True
+        assert filter_obj._registered is True
+        mock_user32.RegisterHotKey.assert_called_once()
+
+        # Test unregister
+        filter_obj.unregister()
+        assert filter_obj._registered is False
+        mock_user32.UnregisterHotKey.assert_called_once()
